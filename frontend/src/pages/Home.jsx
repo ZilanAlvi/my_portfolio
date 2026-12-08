@@ -102,19 +102,59 @@ function Hero({ p }) {
           </ul>
         </div>
 
-        <aside className="hero__card" aria-label="Highlights">
-          <p className="hero__card-title">At a glance</p>
-          <dl className="stats">
-            {p.stats.map((s) => (
-              <div className="stat" key={s.label}>
-                <dt className={`stat__value ${s.value.length > 8 ? "stat__value--long" : ""}`}>{s.value}</dt>
-                <dd className="stat__label">{s.label}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
+        {p.photo ? (
+          <div className="hero__visual">
+            <figure className="portrait">
+              <img
+                src={asset(p.photo)}
+                srcSet={p.photo_small ? `${asset(p.photo_small)} 440w, ${asset(p.photo)} 800w` : undefined}
+                sizes="(max-width: 920px) 300px, 400px"
+                width="800"
+                height="1000"
+                alt={`Portrait of ${p.name}`}
+                fetchpriority="high"
+              />
+            </figure>
+            <p className="portrait__chip portrait__chip--role">
+              <span className="portrait__chip-icon" aria-hidden="true">AI</span>
+              <span>
+                <strong>{p.title}</strong>
+                <small>LLMs · RAG · Vision-Language Models</small>
+              </span>
+            </p>
+            {p.location && (
+              <p className="portrait__chip portrait__chip--place">
+                <PinIcon width={14} height={14} /> {p.location.split(",").slice(-1)[0].trim()}
+              </p>
+            )}
+          </div>
+        ) : (
+          <Glance stats={p.stats} />
+        )}
       </div>
+
+      {p.photo && (
+        <div className="container">
+          <Glance stats={p.stats} wide />
+        </div>
+      )}
     </section>
+  );
+}
+
+function Glance({ stats, wide = false }) {
+  return (
+    <aside className={`hero__card ${wide ? "hero__card--wide" : ""}`} aria-label="Highlights">
+      <p className="hero__card-title">At a glance</p>
+      <dl className="stats">
+        {stats.map((s) => (
+          <div className="stat" key={s.label}>
+            <dt className={`stat__value ${s.value.length > 8 ? "stat__value--long" : ""}`}>{s.value}</dt>
+            <dd className="stat__label">{s.label}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
   );
 }
 

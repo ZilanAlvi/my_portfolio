@@ -13,6 +13,8 @@
   "phone": "+8801627244704",
   "open_to_work": true,
   "cv_url": "/static/cv/Md_Shahanur_Zilane_CV.pdf",
+  "photo": "/static/profile/portrait.webp",
+  "photo_small": "/static/profile/portrait-sm.webp",
   "socials": {
     "github": "https://github.com/ZilanAlvi",
     "linkedin": "https://www.linkedin.com/in/zilane"

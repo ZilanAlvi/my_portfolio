@@ -2296,3 +2296,148 @@ button.mermaid-svg:disabled {
   overflow-wrap: normal;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   Hero portrait
+   ========================================================================== */
+.hero__visual {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 400px);
+  padding: 18px 18px 30px 0;
+}
+/* Soft offset panel behind the photo */
+.hero__visual::before {
+  content: "";
+  position: absolute;
+  inset: 44px 0 0 40px;
+  border-radius: 30px;
+  background: linear-gradient(150deg, var(--accent-soft) 0%, #e0f2fe 100%);
+  border: 1px solid #e0e7ff;
+}
+/* Dotted accent in the top-right corner */
+.hero__visual::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 110px;
+  height: 110px;
+  background-image: radial-gradient(rgba(79, 70, 229, 0.35) 1.6px, transparent 1.6px);
+  background-size: 14px 14px;
+  border-radius: 12px;
+}
+.portrait {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 6px;
+  border-radius: 28px;
+  background: linear-gradient(140deg, #4f46e5 0%, #0ea5e9 100%);
+  box-shadow: 0 24px 60px -18px rgba(49, 46, 129, 0.45), var(--shadow);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 22px;
+  background: #e2e8f0;
+}
+.portrait__chip {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+.portrait__chip--role {
+  left: -36px;
+  bottom: 4px;
+  padding: 10px 16px 10px 10px;
+  max-width: calc(100% + 20px);
+}
+.portrait__chip--role strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.portrait__chip--role small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.portrait__chip-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #4f46e5, #0ea5e9);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+}
+.portrait__chip--place {
+  top: 44px;
+  left: -22px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.portrait__chip--place svg {
+  color: var(--accent);
+}
+
+/* Stats as a full-width strip under the hero when the portrait is shown */
+.hero__card--wide {
+  position: relative;
+  margin-top: 56px;
+  padding: 24px 28px;
+}
+.hero__card--wide .stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.hero__card--wide .stats .stat:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+
+@media (max-width: 1100px) {
+  .hero__card--wide .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 920px) {
+  .hero__visual {
+    order: -1;
+    width: min(100%, 300px);
+  }
+  .portrait__chip--role {
+    left: -14px;
+  }
+  .portrait__chip--place {
+    left: -10px;
+  }
+  .hero__card--wide {
+    margin-top: 40px;
+  }
+}
+@media (max-width: 640px) {
+  .hero__card--wide .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero__card--wide .stats .stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

@@ -14,3 +14,6 @@ Thumbs.db
 
 # Personal drafting notes (not part of the site)
 project_txt
+
+# Original full-size photo (the site uses the optimized copies in backend/static/profile)
+frontend/professional_pic.jpg
