@@ -45,3 +45,12 @@ Free instances sleep after about 15 minutes idle, so the first visit afterwards 
 - Landing page: edit `backend/app/data/profile.json`.
 - Add a project: add `backend/app/data/projects/<slug>.json` and its images under `backend/static/projects/<slug>/`.
   Set `"draft": true` to hide a project.
+
+## Run with Docker
+
+```bash
+docker build -t portfolio .
+docker run -p 8000:8000 portfolio
+```
+
+Then open <http://localhost:8000>. The image builds the React app in a Node stage and serves everything from a slim Python image with Uvicorn. It respects the `PORT` environment variable, so it can also be deployed to any container host (for example Render with the Docker runtime).
