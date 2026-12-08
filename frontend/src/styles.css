@@ -2441,3 +2441,9 @@ button.mermaid-svg:disabled {
     grid-column: 1 / -1;
   }
 }
+.portrait__chip--place {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}

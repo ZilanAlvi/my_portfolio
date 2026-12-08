@@ -15,6 +15,8 @@
   "cv_url": "/static/cv/Md_Shahanur_Zilane_CV.pdf",
   "photo": "/static/profile/portrait.webp",
   "photo_small": "/static/profile/portrait-sm.webp",
+  "photo_greeting": "HELLO!",
+  "photo_caption": "Driven by curiosity, focused on impact.",
   "socials": {
     "github": "https://github.com/ZilanAlvi",
     "linkedin": "https://www.linkedin.com/in/zilane"

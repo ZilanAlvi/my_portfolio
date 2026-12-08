@@ -115,18 +115,13 @@ function Hero({ p }) {
                 fetchpriority="high"
               />
             </figure>
-            <p className="portrait__chip portrait__chip--role">
-              <span className="portrait__chip-icon" aria-hidden="true">AI</span>
-              <span>
-                <strong>{p.title}</strong>
-                <small>LLMs · RAG · Vision-Language Models</small>
-              </span>
-            </p>
-            {p.location && (
-              <p className="portrait__chip portrait__chip--place">
-                <PinIcon width={14} height={14} /> {p.location.split(",").slice(-1)[0].trim()}
+            {p.photo_caption && (
+              <p className="portrait__chip portrait__chip--role">
+                <span className="portrait__chip-icon" aria-hidden="true">AI</span>
+                <strong>{p.photo_caption}</strong>
               </p>
             )}
+            {p.photo_greeting && <p className="portrait__chip portrait__chip--place">{p.photo_greeting}</p>}
           </div>
         ) : (
           <Glance stats={p.stats} />
