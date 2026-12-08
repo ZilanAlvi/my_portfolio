@@ -1,0 +1,742 @@
+{
+  "slug": "riskradar",
+  "order": 7,
+  "title": "RiskRadar: NLP-Driven Summarization for Query-Based Security Insights",
+  "subtitle": "My undergraduate thesis: a query-based system that answers cybersecurity questions in plain language by retrieving, re-ranking and summarizing real security news articles, kept up to date by a daily scraper with unsupervised labeling",
+  "category": "BSc Thesis · NLP & Information Retrieval",
+  "date": "2024",
+  "cover": "/static/projects/riskradar/cover.webp",
+  "summary": "My BSc thesis at BRAC University (first author, team of five). RiskRadar answers cybersecurity questions with an 8-module NLP pipeline: rule-based query understanding for follow-up questions, BM25 retrieval with BERT re-ranking (0.86 precision), BART-Large-CNN query-focused summaries and a fine-tuned DistilBART that writes the final answer (77–89% precision), plus a daily scraper whose new articles are labeled by autoencoder K-Means clustering (silhouette 0.79).",
+  "tags": [
+    "NLP",
+    "Information Retrieval",
+    "BM25",
+    "BERT",
+    "BART",
+    "DistilBART",
+    "GloVe",
+    "Summarization",
+    "K-Means",
+    "Autoencoder",
+    "spaCy",
+    "Flask",
+    "Web Scraping"
+  ],
+  "metrics": [
+    {
+      "value": "0.86",
+      "label": "Retrieval precision with BM25 + BERT re-ranking"
+    },
+    {
+      "value": "77–89%",
+      "label": "Response precision of the fine-tuned DistilBART"
+    },
+    {
+      "value": "8–10 s",
+      "label": "Response time vs 180–300 s for GPT-Neo"
+    },
+    {
+      "value": "0.79",
+      "label": "Silhouette score for labeling new articles"
+    }
+  ],
+  "links": [
+    {
+      "label": "Read the conference paper",
+      "url": "https://drive.google.com/file/d/1pWt7Ost5qG88c35RsZvQ9x2NIyQzo2nX/view?usp=sharing",
+      "type": "paper"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "What We Built",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "facts": "Project Facts",
+    "config": "Model configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Undergraduate thesis · BRAC University, Department of CSE"
+    },
+    {
+      "label": "Role",
+      "value": "First author in a team of five students"
+    },
+    {
+      "label": "Timeline",
+      "value": "2024 · thesis submitted October 2024"
+    },
+    {
+      "label": "Output",
+      "value": "70-page thesis and an 8-page [conference paper](https://drive.google.com/file/d/1pWt7Ost5qG88c35RsZvQ9x2NIyQzo2nX/view?usp=sharing)"
+    },
+    {
+      "label": "Dataset",
+      "value": "12,218 cybersecurity articles from The Hacker News (2011–2023), updated daily"
+    },
+    {
+      "label": "Evaluation",
+      "value": "Manually labeled sets of 500 and 1,000 queries"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Cyber threats such as ransomware, data breaches and new vulnerabilities appear every day, but most people cannot follow security news or judge how a threat affects them. Security tools detect threats; they do not explain them.",
+    "**Our Work:** We built RiskRadar, a query-based system where anyone can ask a security question and get a clear answer with the source articles. It has 8 modules: query correction, rule-based handling of follow-up questions, BM25 retrieval with BERT re-ranking, GloVe-based labeling, BART-Large-CNN summaries focused on the query, a fine-tuned DistilBART that writes the final answer, article links with summaries, and a response history. A daily scraper keeps the knowledge base current, and new articles are labeled automatically with an autoencoder and K-Means.",
+    "**The Results:** BM25 + BERT reached the best retrieval precision (**0.86**) in 8 seconds, against 210 seconds for Skip-gram. Query-focused BART summaries matched the query by **81–91%** with less repetition than T5. The fine-tuned DistilBART answered with **77–89% precision in 8–10 seconds**, compared with 68–79% in 180–300 seconds for GPT-Neo. Autoencoder K-Means labeled new articles with a **0.79 silhouette score**, the best of four methods."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "As more personal, business and financial data moves online, cyber attacks, malware, data breaches and vulnerabilities affect more people. Yet many users cannot recognise these risks or understand what a new incident means for them. This awareness gap is one reason ransomware and breaches keep succeeding.",
+      "Security news exists, but it is scattered across thousands of long technical articles. Users need to ask in their own words, follow up naturally (\"how can we stop it?\"), and get a short, accurate answer with links to the original sources. The answers must also stay current as new incidents are reported every day, and the system had to run on limited student computing resources."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Build a query-based system that understands a user's cybersecurity question and its follow-ups, finds the most relevant articles, and answers with a concise, readable summary plus the source links, while updating its knowledge automatically every day."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "A user's question passes through eight modules: query understanding, two-stage retrieval, query-focused summarization and response generation. A separate real-time pipeline scrapes and labels new articles every day.",
+    "mermaid": "flowchart LR\n    Q([\"💬 User query<br/>website · Flask\"]) --> H{\"Asked<br/>before?\"}\n    H -- \"yes\" --> HIST[(\"📄 Response history<br/>CSV cache\")]\n    H -- \"no\" --> M1\n\n    subgraph QU [\"🧹  Query understanding\"]\n        direction TB\n        M1[\"1 · Validation & correction<br/>language check · grammar · spelling\"]\n        M2[\"2 · Sequence maintenance<br/>spaCy + rule lists · NSP<br/>resolves 'it', 'them', 'that'\"]\n        M1 --> M2\n    end\n\n    subgraph RET [\"🔎  Retrieval\"]\n        direction TB\n        M3a[\"3a · BM25<br/>top 30 of 12,218 articles\"]\n        M3b[\"3b · BERT re-ranking<br/>cosine similarity → top 10\"]\n        M4[\"4 · Classification<br/>GloVe 300d similarity\"]\n        M3a --> M3b --> M4\n    end\n\n    subgraph GEN [\"✍️  Generation\"]\n        direction TB\n        M5[\"5 · Query-focused summaries<br/>BART-Large-CNN\"]\n        M6[\"6 · Response<br/>fine-tuned DistilBART<br/>+ punctuation & casing\"]\n        M5 --> M6\n    end\n\n    OUT([\"📰 7 · Response + article links<br/>+ per-article summaries\"])\n    M8[(\"8 · Save to history\")]\n\n    M2 --> RET --> GEN --> OUT --> M8\n\n    S[\"🌐 Daily scraper<br/>The Hacker News\"] --> C[\"🧩 Autoencoder + K-Means<br/>labels new articles\"] --> DB[(\"🗂️ Article dataset\")]\n    DB -.-> M3a\n\n    classDef io fill:#D97706,stroke:#92400E,color:#fff\n    classDef qu fill:#475569,stroke:#1E293B,color:#fff\n    classDef ret fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef gen fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef data fill:#059669,stroke:#065F46,color:#fff\n    classDef rt fill:#0891B2,stroke:#0E7490,color:#fff\n    class Q,OUT io\n    class M1,M2 qu\n    class M3a,M3b,M4 ret\n    class M5,M6 gen\n    class HIST,M8,DB data\n    class S,C rt"
+  },
+  "pipeline": [
+    {
+      "title": "Dataset Collection & Preparation",
+      "description": "We scraped **12,680 articles** from The Hacker News, covering 2011 to 2023. The raw data had about **5,000 distinct labels**, with 2–3 labels per article. We reduced them to 1,280 labels by keeping the most relevant one, then grouped them by frequency into **four categories: Cyber Attack, Malware, Vulnerability and Data Breach**.\n\nCleaning removed missing and duplicate rows, articles under 200 words and very long or irrelevant articles, lowercased the text and removed non-word characters. **12,218 articles** remained, each with its title, URL, date, content, category and label.\n\nExploratory analysis showed Cyber Attack as the largest category (4,659 articles) and Malware the smallest (1,315); data-breach articles are the longest, and negative words dominate (59.1%)."
+    },
+    {
+      "title": "Module 1: Query Validation & Correction",
+      "description": "Each session gets a unique ID. The query is checked with **langdetect**; if it is not English or has no valid structure, the user gets a clear error (\"Could not detect language. Please use English words.\"). **LanguageTool** (US English) then fixes spelling and grammar.\n\n**Why:** every later module matches words and meaning, so a misspelled threat name would retrieve the wrong articles."
+    },
+    {
+      "title": "Module 2: Query Sequence Maintenance",
+      "description": "Users ask follow-ups like \"how can we overcome it?\". This module decides whether the new query is related to the previous one and rewrites it as a complete question. It uses **spaCy** part-of-speech tagging and dependency parsing, four hand-built lists (pronouns, descriptive words, irrelevant words and cybersecurity multi-word expressions such as \"data breach\") and five rules. For example:\n- previous: \"give me an example of malware and data breach?\"; current: \"what are the dangers of them?\" → **\"what are the dangers of malware and data breach?\"**\n- previous: \"tell me about malware and data breach?\"; current: \"give me an example?\" → **\"give me an example of malware and data breach?\"**\n- previous: \"tell me about malware and data breach?\"; current: \"give me an example of cyber security?\" → not related, left unchanged.\n\nWhen no rule applies, a similarity score above 0.85 combined with BERT next-sentence prediction decides whether the queries are related.\n\n**Why rules instead of a trained model:** no labeled dataset of follow-ups existed, an API would cost money per query, and rules are instant, explainable and can be extended without retraining. Changing the multi-word expression list adapts the module to another domain."
+    },
+    {
+      "title": "Module 3: Two-Stage Retrieval (BM25 + BERT)",
+      "description": "1. **BM25** (rank_bm25) ranks all 12,218 articles by term match and returns the **top 30**. The tokenized corpus is built once at start-up, so each query is fast.\n2. **BERT** (bert-large-uncased, up to 1,024 tokens so long articles are not cut) embeds the query and those 30 articles and **re-ranks them by cosine similarity**. The top 10 go forward.\n\nFor related follow-up queries, the titles already shown are tracked: duplicates are removed and replaced from the remaining 20 results, so the user gets **new articles instead of the same ones again**.\n\n**Why:** BM25 is fast but literal; BERT understands meaning but is too slow to run on every article. Embedding only BM25's top 30 gives BERT's accuracy at close to BM25's speed."
+    },
+    {
+      "title": "Module 4: Query Classification with GloVe",
+      "description": "The query and each of the top 10 articles are turned into an average of **300-dimension GloVe** word vectors. The article most similar to the query (cosine similarity) gives its label to the query, which is shown to the user (for example \"Threat Intelligence / Cyber Attack\"); the category ID is kept for the backend.\n\n**Why:** no model can be trained on 10 data points, so a pre-trained embedding gives a good label without overfitting. GloVe scored 0.71 precision, ahead of Word2Vec (0.60) and TF-IDF (0.56).\n\nWe also experimented with trained four-category classifiers (BERT, DistilBERT, RoBERTa, GRU with Skip-gram and GloVe, XGBoost); they were not needed for the final system."
+    },
+    {
+      "title": "Module 5: Query-Focused Summarization",
+      "description": "**BART-Large-CNN** (406M parameters) summarizes each of the top 10 articles **with the query as part of the input** (\"query: … document: …\"), so it keeps only the information that answers the question. Settings: input up to 1,024 tokens, 6 beams, length penalty 2.0, repetition penalty 2.9, temperature 0.8, batches of 4 (batch 6 was faster but used too much memory).\n\n**Why query-focused:** we first summarized every article in advance with T5, but a generic summary of an article about both a cyber attack and malware may keep only the attack part. A later malware question would then have nothing to work with."
+    },
+    {
+      "title": "Module 6: Response Generation with a Fine-Tuned DistilBART",
+      "description": "The 10 summaries and the rewritten query are combined into one prompt for our **fine-tuned DistilBART**, which writes a 400–600 token answer (6 beams, no repeated 3-grams, repetition penalty 2, length penalty 1.5). A multilingual punctuation model (deepmultilingualpunctuation) and a capitalization step then make the answer readable.\n\nTo fine-tune it, we started from **BART-base reduced to 6 encoder and 6 decoder layers** and trained it on about **7,000 query–summary pairs**, writing the queries manually from 12,000 summaries."
+    },
+    {
+      "title": "Modules 7 & 8: Links, Article Summaries & History",
+      "description": "The answer is shown with **links to the source articles**. Users can open a detailed view with a short summary of each article, so they can decide which one to read before leaving the site.\n\nEvery interaction (query, summaries, answer, label) is stored in a CSV history. A repeated question is answered directly from it, which removes most of the response time. The history is cleared monthly so answers do not go out of date."
+    },
+    {
+      "title": "Real-Time Updates with Unsupervised Labeling",
+      "description": "A daily scraper collects only the articles published after the newest one in the dataset. New articles have no category, so they are labeled automatically:\n1. title and content are embedded with **Sentence-Transformers (all-MiniLM-L6-v2)**;\n2. an **autoencoder** (trained for 100 epochs, MSE loss, Adam) compresses the embeddings;\n3. **PCA** reduces the latent features to 2 dimensions;\n4. **K-Means** groups them into the four categories.\n\nLabeled articles are merged at the top of the main dataset without recomputing old embeddings, and queries run on a copy of the dataset so the service is never interrupted during an update. In testing, 1.3k new articles were clustered into four clearly separated groups."
+    },
+    {
+      "title": "Web Application",
+      "description": "A website sends the user's query to a **Flask** server by POST. The server first checks the response history; otherwise it runs the internal pipeline and returns the rewritten query, the summarized content, the article links and the final response to the interface."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Retrieve Fast, Then Re-Rank Smart",
+      "paragraphs": [
+        "BM25 narrows 12,218 articles to 30 by keywords; BERT re-ranks only those 30 by meaning."
+      ],
+      "why": "This hybrid gave the highest precision (0.86) in 8 seconds. Embedding the whole corpus with Skip-gram took 210 seconds for lower precision (0.79)."
+    },
+    {
+      "title": "2. Summarize for the Question, Not the Article",
+      "paragraphs": [
+        "Each article is summarized at query time with the question in the input, instead of reusing a generic summary made in advance."
+      ],
+      "why": "Long security articles cover several topics. A query-focused summary keeps the part the user asked about, which raised similarity with the query to 81–91%."
+    },
+    {
+      "title": "3. A Small Fine-Tuned Model over a Large General One",
+      "paragraphs": [
+        "With limited GPU resources we could not fine-tune GPT-Neo (1.3B / 2.7B) or BART-Large, so we fine-tuned a 6-layer DistilBART on our own query–summary pairs."
+      ],
+      "why": "The fine-tuned DistilBART was both more precise (77–89% vs 68–79%) and about 20× faster (8–10 s vs 180–300 s) than pre-trained GPT-Neo. Fewer layers also trained faster and gave lower loss than the 12-layer version."
+    },
+    {
+      "title": "4. Rules for Follow-Up Questions",
+      "paragraphs": [
+        "Conversation context is handled by spaCy parsing, curated word lists and explicit rules, with a similarity and next-sentence-prediction check as the fallback."
+      ],
+      "why": "There was no training data for follow-ups and API calls would cost money. Rules are free, instant and explainable, and they adapt to another domain by changing one list."
+    },
+    {
+      "title": "5. Pre-Trained Embeddings for Classification",
+      "paragraphs": [
+        "Instead of training a classifier, the query takes the label of its most similar retrieved article, measured with GloVe vectors."
+      ],
+      "why": "Only 10 candidate articles exist per query, so training would overfit. GloVe gave the best precision (0.71) at 3.5 s; Word2Vec needed 140 s."
+    },
+    {
+      "title": "6. Unsupervised Labeling for New Data",
+      "paragraphs": [
+        "Daily scraped articles are labeled with autoencoder features and K-Means instead of a supervised model."
+      ],
+      "why": "New articles arrive without labels. Of four methods, autoencoder K-Means produced the clearest clusters (silhouette 0.79, Davies-Bouldin 0.48)."
+    }
+  ],
+  "examples": {
+    "title": "Example: one query through the pipeline",
+    "intro": "The query \"what is wannacry\", as processed by the system in the project notebook.",
+    "headers": [
+      "Module",
+      "Output"
+    ],
+    "rows": [
+      [
+        "1 · Validation & correction",
+        "Detected as English; spelling and grammar corrected"
+      ],
+      [
+        "2 · Sequence maintenance",
+        "Not related to the previous query, so the query is kept as is"
+      ],
+      [
+        "3 · BM25 + BERT retrieval",
+        "Top 10 articles, all about WannaCry, e.g. \"WannaCry Ransomware: Everything You Need To Know\", \"WannaCry Ransomware Decryption Tool Released\", \"Google Researcher Finds Link Between WannaCry …\""
+      ],
+      [
+        "4 · Classification",
+        "Predicted label: Threat Intelligence / Cyber Attack"
+      ],
+      [
+        "5 · Query-focused summaries",
+        "\"The WannaCry ransomware that infected 300,000 machines in 150 countries … you are advised to make sure you have applied the patch for the SMB vulnerability and disabled the SMBv1 protocol …\""
+      ],
+      [
+        "6 · DistilBART response",
+        "A 400–600 token answer built from the 10 summaries, with punctuation and capitalization restored"
+      ],
+      [
+        "7 · Links",
+        "10 source article links, each with its own short summary on request"
+      ]
+    ]
+  },
+  "results": {
+    "intro": "Precision was measured on manually labeled ground truth: 500 queries for retrieval (a query counts as correct only if all top 10 articles match it) and 1,000 queries each for classification and response generation.",
+    "groups": [
+      {
+        "title": "Retrieval: finding the top articles",
+        "charts": [
+          {
+            "title": "Normalized precision fetching top content",
+            "decimals": 2,
+            "max": 1,
+            "series": [
+              {
+                "name": "Precision",
+                "color": "#4f46e5"
+              }
+            ],
+            "rows": [
+              {
+                "label": "Skip-gram",
+                "values": [
+                  0.79
+                ]
+              },
+              {
+                "label": "BM25",
+                "values": [
+                  0.79
+                ]
+              },
+              {
+                "label": "BM25 + W2V",
+                "values": [
+                  0.82
+                ]
+              },
+              {
+                "label": "BM25 + BERT",
+                "values": [
+                  0.86
+                ]
+              }
+            ],
+            "note": "BM25 + BERT is the most precise; the hybrids embed only BM25's top 30 articles."
+          }
+        ],
+        "tables": [
+          {
+            "headers": [
+              "Model",
+              "Avg. execution time",
+              "Precision",
+              "Overall"
+            ],
+            "rows": [
+              [
+                "Skip-gram (Word2Vec)",
+                "210 s",
+                "0.79",
+                "Bad"
+              ],
+              [
+                "BM25",
+                "1.5 s",
+                "0.79",
+                "Average"
+              ],
+              [
+                "Hybrid (BM25 + Word2Vec)",
+                "5 s",
+                "0.82",
+                "Good"
+              ],
+              [
+                "**Hybrid (BM25 + BERT)**",
+                "8 s",
+                "**0.86**",
+                "Good"
+              ]
+            ],
+            "highlight": 3
+          }
+        ]
+      },
+      {
+        "title": "Query classification",
+        "charts": [
+          {
+            "title": "Classification precision (1,000 queries)",
+            "decimals": 2,
+            "max": 1,
+            "series": [
+              {
+                "name": "Precision",
+                "color": "#0891b2"
+              }
+            ],
+            "rows": [
+              {
+                "label": "TF-IDF",
+                "values": [
+                  0.56
+                ]
+              },
+              {
+                "label": "Word2Vec 300d",
+                "values": [
+                  0.6
+                ]
+              },
+              {
+                "label": "GloVe 300d",
+                "values": [
+                  0.71
+                ]
+              }
+            ],
+            "note": "Some \"errors\" are articles that match the query well but carry a different label, so 0.71 understates real usefulness."
+          }
+        ],
+        "tables": [
+          {
+            "headers": [
+              "Model",
+              "Precision",
+              "Avg. execution time",
+              "Overall"
+            ],
+            "rows": [
+              [
+                "TF-IDF",
+                "0.56",
+                "2 s",
+                "Bad"
+              ],
+              [
+                "Word2Vec (300d)",
+                "0.60",
+                "140 s",
+                "Bad"
+              ],
+              [
+                "**GloVe (300d)**",
+                "**0.71**",
+                "3.5 s",
+                "Good"
+              ]
+            ],
+            "highlight": 2
+          }
+        ]
+      },
+      {
+        "title": "Summarization: T5 vs BART",
+        "intro": "Both models summarized the retrieved articles for the same queries. BART was faster, closer to the query and less repetitive.",
+        "tables": [
+          {
+            "headers": [
+              "Model",
+              "Avg. execution time",
+              "Similarity with query",
+              "Flesch reading ease",
+              "Redundancy",
+              "Overall"
+            ],
+            "rows": [
+              [
+                "T5",
+                "12–22 s",
+                "77–88%",
+                "40–60",
+                "7.23–24.11%",
+                "Good"
+              ],
+              [
+                "**BART**",
+                "10–18 s",
+                "**81–91%**",
+                "40–60",
+                "**6–19.36%**",
+                "Better"
+              ]
+            ],
+            "highlight": 1
+          }
+        ]
+      },
+      {
+        "title": "Response generation: fine-tuned DistilBART vs GPT-Neo",
+        "charts": [
+          {
+            "title": "Response precision range (1,000 queries)",
+            "unit": "%",
+            "decimals": 0,
+            "max": 100,
+            "showDelta": false,
+            "series": [
+              {
+                "name": "Minimum",
+                "color": "#0891b2"
+              },
+              {
+                "name": "Maximum",
+                "color": "#4f46e5"
+              }
+            ],
+            "rows": [
+              {
+                "label": "DistilBART (ours)",
+                "values": [
+                  77,
+                  89
+                ]
+              },
+              {
+                "label": "GPT-Neo",
+                "values": [
+                  68,
+                  79
+                ]
+              }
+            ],
+            "note": "GPT-Neo was used pre-trained; fine-tuning it was not possible with our resources."
+          }
+        ],
+        "tables": [
+          {
+            "title": "Speed and precision",
+            "headers": [
+              "Model",
+              "Avg. execution time",
+              "Avg. precision"
+            ],
+            "rows": [
+              [
+                "**DistilBART (fine-tuned)**",
+                "**8–10 s**",
+                "**77–89%**"
+              ],
+              [
+                "GPT-Neo (pre-trained)",
+                "180–300 s",
+                "68–79%"
+              ]
+            ],
+            "highlight": 0
+          },
+          {
+            "title": "DistilBART fine-tuning",
+            "headers": [
+              "Learning rate",
+              "Avg. training loss",
+              "Avg. validation loss",
+              "Epochs"
+            ],
+            "rows": [
+              [
+                "5e-5",
+                "1.82",
+                "1.48",
+                "50"
+              ]
+            ],
+            "note": "Trained on ~7,000 manually written query–summary pairs. 5e-5 was chosen after testing 1e-5 to 4e-5, and 50 epochs after testing 15 and 25. Validation loss stayed below training loss, with no sign of overfitting."
+          }
+        ]
+      },
+      {
+        "title": "Real-time labeling: clustering new articles",
+        "intro": "Measured on 1.3k newly scraped articles.",
+        "charts": [
+          {
+            "title": "Silhouette score (higher is better)",
+            "decimals": 2,
+            "max": 1,
+            "series": [
+              {
+                "name": "Silhouette score",
+                "color": "#4f46e5"
+              }
+            ],
+            "rows": [
+              {
+                "label": "AE + K-Means",
+                "values": [
+                  0.7936
+                ]
+              },
+              {
+                "label": "SOM",
+                "values": [
+                  0.5325
+                ]
+              },
+              {
+                "label": "Agglomerative",
+                "values": [
+                  0.4944
+                ]
+              },
+              {
+                "label": "Supervised",
+                "values": [
+                  0.2528
+                ]
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "headers": [
+              "Model",
+              "Silhouette",
+              "Davies-Bouldin",
+              "Calinski-Harabasz",
+              "Time",
+              "Overall"
+            ],
+            "rows": [
+              [
+                "**K-Means (autoencoder)**",
+                "**0.7936**",
+                "**0.4812**",
+                "> 100",
+                "120–180 s",
+                "Good"
+              ],
+              [
+                "Agglomerative clustering",
+                "0.4944",
+                "0.8031",
+                "< 10",
+                "20–40 s",
+                "Bad"
+              ],
+              [
+                "Supervised classification",
+                "0.2528",
+                "0.8835",
+                "< 1",
+                "40–80 s",
+                "Bad"
+              ],
+              [
+                "Self-Organizing Map",
+                "0.5325",
+                "0.6578",
+                "> 10",
+                "22–40 s",
+                "Average"
+              ]
+            ],
+            "highlight": 0
+          }
+        ]
+      },
+      {
+        "title": "Limitations",
+        "notes": [
+          "**Compute:** we planned to use GPT (1.3B / 2.7B), RAG and BART-Large, but resource limits led to DistilBART. Larger models could capture more nuance.",
+          "**Rules:** follow-up handling depends on predefined rules and lists, so unusual phrasings may not be linked to the previous question, and the lists need manual upkeep.",
+          "**Training data:** DistilBART was trained on summaries rather than full articles, and writing queries by hand limited the set to about 7,000 pairs.",
+          "**Scope:** answers can be brief when the dataset has little on a topic, and the daily growth of the dataset increases processing cost over time."
+        ]
+      }
+    ]
+  },
+  "gallery": [
+    {
+      "src": "/static/projects/riskradar/app-architecture.webp",
+      "title": "Application architecture",
+      "caption": "The website sends the query to the Flask server, which answers from the response history when the question was asked before, or runs the internal pipeline. A real-time module scrapes The Hacker News and updates the database. The response returns with the modified query, summaries and article links."
+    },
+    {
+      "src": "/static/projects/riskradar/module-flow.webp",
+      "title": "End-to-end module flow",
+      "caption": "How the modules connect: query checking and correction, sequence maintenance, top-30 retrieval with title filtering for related queries, classification, top-10 summarization, response generation and saving to the history."
+    },
+    {
+      "src": "/static/projects/riskradar/sequence-rules.webp",
+      "title": "Follow-up question rules",
+      "caption": "The decision flow of the query-sequence module. Keyword matches and pronouns decide whether a query is related to the previous one and whether it must be rewritten; when no rule applies, similarity (> 0.85) and BERT next-sentence prediction decide."
+    },
+    {
+      "src": "/static/projects/riskradar/retrieval-pipeline.webp",
+      "title": "BM25 + BERT retrieval pipeline",
+      "caption": "BM25 scores the tokenized corpus and returns the top 30 articles, related queries filter out titles already shown, and BERT embeddings re-rank the candidates by cosine similarity to return the final top 10."
+    },
+    {
+      "src": "/static/projects/riskradar/response-generation.webp",
+      "title": "Response generation",
+      "caption": "The fine-tuned DistilBART combines the summaries with the query (max 600 / min 400 tokens, 6 beams, no repeated 3-grams, repetition penalty 2.0, length penalty 1.5), then punctuation restoration and sentence capitalization produce the final answer."
+    },
+    {
+      "src": "/static/projects/riskradar/realtime-pipeline.webp",
+      "title": "Real-time update pipeline",
+      "caption": "Daily scraped articles are prepared, labeled by autoencoder K-Means clustering, mapped to the four final categories and merged at the top of the main dataset."
+    },
+    {
+      "src": "/static/projects/riskradar/kmeans-clusters.webp",
+      "title": "K-Means on 1.3k newly scraped articles",
+      "caption": "New articles form four clearly separated clusters: 1 Cyber Attack, 2 Malware, 3 Vulnerability, 4 Data Breach. This is why autoencoder K-Means was chosen to label incoming data."
+    },
+    {
+      "src": "/static/projects/riskradar/training-loss.webp",
+      "title": "DistilBART training and validation loss",
+      "caption": "Loss over 50 epochs of fine-tuning on query–summary pairs. Both curves fall steadily and flatten after about 30 epochs, with validation loss below training loss (averages 1.48 and 1.82)."
+    },
+    {
+      "src": "/static/projects/riskradar/category-frequency.webp",
+      "title": "Dataset: articles per category",
+      "caption": "The 12,218 cleaned articles by category: Cyber Attack is the largest (4,659) and Malware the smallest (1,315)."
+    },
+    {
+      "src": "/static/projects/riskradar/category-timeline.webp",
+      "title": "Dataset: categories over time",
+      "caption": "Monthly article counts per category from 2011 to 2023, showing the 2011 peak and the strong rise in cyber attack and vulnerability reporting after 2021."
+    }
+  ],
+  "training_config": [
+    [
+      "Retrieval",
+      "BM25 (rank_bm25) top 30 → bert-large-uncased re-ranking → top 10"
+    ],
+    [
+      "BERT input",
+      "Up to 1,024 tokens, 24 layers, truncation"
+    ],
+    [
+      "Classification",
+      "GloVe 6B 300d average vectors · cosine similarity"
+    ],
+    [
+      "Summarizer",
+      "BART-Large-CNN (406M) · 6 beams · length penalty 2.0 · repetition penalty 2.9 · batch 4"
+    ],
+    [
+      "Response model",
+      "BART-base reduced to 6 + 6 layers, fine-tuned (DistilBART)"
+    ],
+    [
+      "Fine-tuning",
+      "lr 5e-5 · 50 epochs · batch 2 · grad. accumulation 16 · weight decay 0.01 · fp16"
+    ],
+    [
+      "Fine-tuning data",
+      "~7,000 manually written query–summary pairs"
+    ],
+    [
+      "Generation",
+      "400–600 tokens · 6 beams · no repeat 3-gram · repetition 2.0 · length 1.5"
+    ],
+    [
+      "Post-processing",
+      "Multilingual punctuation model + capitalization"
+    ],
+    [
+      "Query understanding",
+      "langdetect · LanguageTool · spaCy · rule lists · BERT NSP"
+    ],
+    [
+      "Real-time labeling",
+      "all-MiniLM-L6-v2 → autoencoder (100 epochs) → PCA → K-Means (4)"
+    ],
+    [
+      "Dataset",
+      "12,218 articles · 4 categories · The Hacker News"
+    ]
+  ],
+  "stack": [
+    {
+      "group": "Models",
+      "items": [
+        "BERT",
+        "BART-Large-CNN",
+        "DistilBART",
+        "T5",
+        "GPT-Neo",
+        "GloVe",
+        "Word2Vec",
+        "Sentence-Transformers"
+      ]
+    },
+    {
+      "group": "NLP & Retrieval",
+      "items": [
+        "BM25 (rank_bm25)",
+        "spaCy",
+        "LanguageTool",
+        "langdetect",
+        "deepmultilingualpunctuation"
+      ]
+    },
+    {
+      "group": "ML",
+      "items": [
+        "PyTorch",
+        "Hugging Face Transformers",
+        "scikit-learn",
+        "K-Means",
+        "Autoencoder",
+        "PCA"
+      ]
+    },
+    {
+      "group": "Data & App",
+      "items": [
+        "Python",
+        "pandas",
+        "BeautifulSoup",
+        "Flask",
+        "Google Colab"
+      ]
+    }
+  ]
+}

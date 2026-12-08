@@ -1,0 +1,24 @@
+=== Terminal 1: backend (API) ===
+cd E:\Study\Portfolio\portfolio-site\backend
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+
+-> production-style site: http://localhost:8000
+   (after frontend changes run "npm.cmd run build" in frontend, then refresh)
+
+=========================
+
+=== Terminal 2: frontend (live reload, optional) ===
+cd E:\Study\Portfolio\portfolio-site\frontend
+npm.cmd run dev
+
+-> dev site: http://localhost:5173
+
+=========================
+
+Rebuild the production frontend:
+cd E:\Study\Portfolio\portfolio-site\frontend
+npm.cmd run build
+
+Note: "npm.cmd" avoids the PowerShell "running scripts is disabled" error.
+To use plain "npm" instead, run once:
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned

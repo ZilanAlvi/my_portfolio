@@ -1,0 +1,306 @@
+{
+  "slug": "column-detection",
+  "order": 6,
+  "title": "Multi-Column Layout Detection for Document OCR",
+  "subtitle": "A fast, explainable rule-based engine that decides whether a scanned page is single- or multi-column, and how many columns it has, from OCR layout output",
+  "category": "Industry R&D · Document Layout Analysis",
+  "date": "Jan 2026",
+  "cover": "/static/projects/column-detection/cover.webp",
+  "summary": "Built a geometry-based column detector on top of ApurbaOCR's layout output. It finds side-by-side text blocks, applies six decision rules, and clusters block positions to count columns, reaching 97% accuracy on both single- vs multi-column detection and exact column count.",
+  "tags": [
+    "Document Layout Analysis",
+    "OCR Post-processing",
+    "Python",
+    "Computational Geometry",
+    "Rule-based Systems",
+    "Feature Engineering",
+    "XGBoost"
+  ],
+  "metrics": [
+    {
+      "value": "97%",
+      "label": "Accuracy: single- vs multi-column"
+    },
+    {
+      "value": "97%",
+      "label": "Accuracy: exact number of columns"
+    },
+    {
+      "value": "6",
+      "label": "Interpretable decision rules"
+    },
+    {
+      "value": "0",
+      "label": "Training data needed (pure geometry)"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/ZilanAlvi/newspaper_and_column_detect_AI",
+      "type": "github"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "How I Built It",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts",
+    "config": "Detection parameters"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Industry R&D · Apurba Technologies Limited"
+    },
+    {
+      "label": "Role",
+      "value": "Design and implementation of the column-detection engine"
+    },
+    {
+      "label": "Timeline",
+      "value": "January 2026"
+    },
+    {
+      "label": "Input",
+      "value": "Layout JSON from the OCR model (block boxes + categories) and page metadata"
+    },
+    {
+      "label": "Output",
+      "value": "is_multi_column (yes/no) and num_columns (1–5)"
+    },
+    {
+      "label": "Approach",
+      "value": "Rule-based geometry: no model training, fully explainable"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Newspapers, magazines and official documents are often printed in two, three or more columns. If an OCR system doesn't know a page is multi-column, it can read text straight across columns and scramble the reading order and the reconstructed layout.",
+    "**The Approach:** Built a rule-based engine that works on the OCR model's layout output. It filters out noise, finds pairs of text blocks that sit side by side with a gap between them, measures how much of the page they cover, applies six decision rules, and then clusters block positions to count the columns.",
+    "**The Results:** **97% accuracy** on deciding single- vs multi-column and **97% accuracy** on the exact number of columns. No training data was needed, and every decision can be traced back to a specific rule."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "A document-intelligence system has to understand not only what the text says, but how the page is arranged. Multi-column pages are common in newspapers, magazines, gazettes and reports, and many Bengali documents mix columns with full-width headlines, pictures and captions.",
+      "Treating a multi-column page as a single column produces jumbled reading order and broken document reconstruction. Simple heuristics fail on real scans: wide headlines span several columns, signatures and side notes sit next to body text without being a column, pictures break the text flow, and scanned pages are skewed or noisy."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Reliably decide whether a page is single- or multi-column, and how many columns it has, using only the layout information the OCR model already produces, fast and explainably enough to run on every page in production."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "How a page's layout output becomes a column decision.",
+    "mermaid": "flowchart LR\n    A[(\"OCR layout JSON<br/>boxes · categories\")] --> B[\"Page geometry<br/>from metadata<br/>+ scaling check\"]\n    B --> C[\"Candidate filter<br/>drop very wide &<br/>tiny blocks\"]\n    C --> D[\"Pairwise scan<br/>side-by-side blocks<br/>overlap ≥ 20% · gap ≥ 1%\"]\n    D --> E[\"Interval statistics<br/>merged heights · span<br/>content dominance\"]\n    E --> F{\"6 decision rules<br/>A – F\"}\n    F -->|single| G([\"1 column\"])\n    F -->|multi| H[\"Column counting<br/>1-D clustering of<br/>block centres\"]\n    H --> I([\"2 – 5 columns\"])\n\n    classDef data fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef proc fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef rule fill:#DC2626,stroke:#991B1B,color:#fff\n    classDef out fill:#059669,stroke:#065F46,color:#fff\n    class A,B data\n    class C,D,E,H proc\n    class F rule\n    class G,I out"
+  },
+  "pipeline": [
+    {
+      "title": "Working From Layout, Not Pixels",
+      "description": "The detector uses the OCR model's layout output (each block's bounding box and category, such as Text, Title, Section-header, Picture or Caption) together with the page dimensions.\n\nIt first checks whether the coordinates match the page metadata or need rescaling, so the same logic works across scans of different sizes."
+    },
+    {
+      "title": "Filtering Noise Before Measuring",
+      "description": "Before looking for columns, the engine removes blocks that would mislead it:\n- **Very wide blocks** (over 92% of page width), such as full-width headlines and banners, which span columns.\n- **Tiny artifacts** (under 5% of page width), such as page numbers, stray marks and specks.\n\nIt also notes whether the page is dominated by wide body text, which is a strong sign of a single-column document."
+    },
+    {
+      "title": "Pairwise Side-by-Side Scan",
+      "description": "Sorting blocks top to bottom, the engine compares every pair of nearby blocks. Two blocks count as **parallel** (side by side) when they:\n1. overlap vertically by at least **20%** of the shorter block, and\n2. are separated horizontally by a real gap (at least **1%** of page width).\n\nPairs are tracked separately as text–text, mixed (text next to a picture) and strict body-text pairs, and very unequal widths (over 3:1) are flagged, because a signature or side note beside a paragraph is not a column."
+    },
+    {
+      "title": "Measuring How Much of the Page Is Multi-Column",
+      "description": "The vertical ranges of parallel pairs are merged into intervals, giving measurements such as:\n- the share of page height covered by side-by-side text,\n- how many separate multi-column regions there are and how far they span,\n- the tallest continuous side-by-side text region, and\n- how much of the page's content belongs to parallel blocks."
+    },
+    {
+      "title": "Six Interpretable Decision Rules",
+      "description": "A page is classified as multi-column if any rule fires:\n- **A, High density:** side-by-side text covers at least 25% of the page height.\n- **B, Mixed content:** text and pictures side by side cover at least 40% of the page.\n- **C, Distributed structure:** 3 or more separate multi-column regions spread across at least 20% of the page.\n- **D, Content dominance:** at least half of the page's content sits in parallel blocks.\n- **E, Clean text rows:** repeated rows of similar-width text pairs.\n- **F, Substantial single block:** one tall side-by-side text region (at least 10% of the page).\n\nBecause each rule is explicit, a wrong decision can be traced to exactly one threshold."
+    },
+    {
+      "title": "Counting the Columns",
+      "description": "For multi-column pages, the engine takes the parallel text blocks, removes blocks that span columns (wider than about 1.7× the median block), and groups the remaining blocks by their horizontal centre using 1-D clustering.\n\nOnly groups covering at least 5% of the page height count as real columns, and the result is limited to 2–5 columns."
+    },
+    {
+      "title": "Feeding Downstream Systems",
+      "description": "The output, whether the page is multi-column and how many columns it has, is written per page and to a CSV summary for batch runs.\n\nThe column signal is also one of 16 layout features (alongside text and picture area, caption placement, alignment and block density) in an ongoing XGBoost classifier that tells newspaper pages apart from other documents, which is being extended with more data."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Geometry Rules Instead of a Trained Model",
+      "paragraphs": [
+        "The detector reasons directly about block positions rather than learning from labelled pages."
+      ],
+      "why": "No labelled training data was needed, it runs in milliseconds, and every decision is explainable. When it fails, the cause is a specific threshold, not a black box."
+    },
+    {
+      "title": "2. Reuse the OCR Model's Layout Output",
+      "paragraphs": [
+        "The engine works on the bounding boxes and categories the OCR model already produces, instead of analysing the image again."
+      ],
+      "why": "It adds almost no extra compute to the pipeline and automatically benefits from improvements to layout detection."
+    },
+    {
+      "title": "3. Filter Before Measuring",
+      "paragraphs": [
+        "Full-width headlines, tiny artifacts and very unequal neighbours (signatures, side notes) are excluded before columns are measured."
+      ],
+      "why": "Many false detections on real scans come from these elements; removing them made the rules far more reliable."
+    },
+    {
+      "title": "4. Several Complementary Rules",
+      "paragraphs": [
+        "Instead of one threshold, six rules capture different kinds of multi-column page: dense text columns, text beside pictures, scattered column sections and clean rows of paired text."
+      ],
+      "why": "Real documents vary widely; complementary rules handle newspapers, magazines and reports without overfitting to one style."
+    },
+    {
+      "title": "5. Separate 'Is It Multi-Column?' From 'How Many?'",
+      "paragraphs": [
+        "The yes/no decision uses page-level coverage statistics; the column count uses clustering of block centres only after a page is judged multi-column."
+      ],
+      "why": "Each question uses the evidence that suits it best, so both reach 97% accuracy."
+    }
+  ],
+  "results": {
+    "title": "Evaluation",
+    "intro": "Accuracy of the column detector on the evaluation pages.",
+    "headers": [
+      "Task",
+      "Accuracy"
+    ],
+    "rows": [
+      [
+        "Single- vs multi-column classification",
+        "97%"
+      ],
+      [
+        "Exact number of columns",
+        "97%"
+      ]
+    ],
+    "notes": [
+      "Runs on the OCR model's existing layout output, so it adds negligible processing time per page.",
+      "Handles pages from one to five columns, with full-width headlines, pictures and captions mixed in."
+    ]
+  },
+  "gallery": [
+    {
+      "src": "/static/projects/column-detection/column-detection-wireframes.webp",
+      "title": "What the detector sees: layout blocks and detected columns",
+      "caption": "Real output from the detector on two scanned pages, drawn as wireframes from the layout data only (no page content is shown). Left: a newspaper article page. The full-width headline is ignored and the body text is grouped into three columns (col 1–3). Right: a magazine cover with a large picture, a title and short text blocks, correctly judged single-column even though some blocks sit side by side."
+    }
+  ],
+  "training_config": [
+    [
+      "Input",
+      "OCR layout JSON (bbox + category) + page metadata"
+    ],
+    [
+      "Categories analysed",
+      "Text, List-item, Caption, Section-header, Table, Picture, Page-header, Page-footer, Title"
+    ],
+    [
+      "Ignored as spanning",
+      "Blocks wider than 92% of page width"
+    ],
+    [
+      "Ignored as artifacts",
+      "Blocks narrower than 5% of page width"
+    ],
+    [
+      "Side-by-side test",
+      "≥ 20% vertical overlap and ≥ 1% horizontal gap"
+    ],
+    [
+      "Width-disparity guard",
+      "Pairs wider than 3:1 not counted as columns"
+    ],
+    [
+      "Rule A threshold",
+      "Side-by-side text ≥ 25% of page height"
+    ],
+    [
+      "Rule B threshold",
+      "Mixed side-by-side content ≥ 40% of page height"
+    ],
+    [
+      "Rule C threshold",
+      "≥ 3 regions spanning ≥ 20% of page"
+    ],
+    [
+      "Rule D threshold",
+      "≥ 50% of content in parallel blocks"
+    ],
+    [
+      "Column counting",
+      "1-D clustering of block centres, each column ≥ 5% of page height"
+    ],
+    [
+      "Output range",
+      "1 – 5 columns"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "Full-width headlines and banners sit across all columns and made pages look single-column.",
+      "solution": "Excluded blocks wider than 92% of the page from the side-by-side analysis, and removed column-spanning blocks before counting columns."
+    },
+    {
+      "challenge": "Signatures, stamps and side notes next to a paragraph looked like a second column.",
+      "solution": "Added a width-disparity guard: pairs where one block is more than three times wider than the other aren't treated as columns."
+    },
+    {
+      "challenge": "Pictures beside text, as on magazine covers, triggered false multi-column decisions.",
+      "solution": "Tracked text-only and mixed text–picture pairs separately, with a stricter threshold for mixed content."
+    },
+    {
+      "challenge": "Layout coordinates were sometimes in a different scale from the page metadata.",
+      "solution": "Added a scaling check that falls back to the boxes' own extent when coordinates exceed the declared page size."
+    }
+  ],
+  "learnings": [
+    "**Simple, explainable methods can be very strong:** Careful geometry and well-chosen thresholds reached 97% without any training data.",
+    "**Noise filtering is half the problem:** Headlines, artifacts and side notes caused many of the errors, more than the core logic itself.",
+    "**Reuse what the pipeline already knows:** Building on the OCR model's layout output kept the feature cheap and consistent with the rest of the system.",
+    "**Make every decision traceable:** Explicit rules made debugging and tuning on real documents fast."
+  ],
+  "stack": [
+    {
+      "group": "Core",
+      "items": [
+        "Python",
+        "Computational geometry",
+        "Interval merging",
+        "1-D clustering"
+      ]
+    },
+    {
+      "group": "Inputs",
+      "items": [
+        "OCR layout JSON",
+        "Page metadata (JSONL)"
+      ]
+    },
+    {
+      "group": "Extensions",
+      "items": [
+        "Feature engineering",
+        "XGBoost",
+        "pandas",
+        "scikit-learn"
+      ]
+    }
+  ],
+  "note": "Built as part of my work at Apurba Technologies. The source code is proprietary and is not shown. The illustration is generated from the layout data only.",
+  "extra_sections": [
+    {
+      "id": "newspaper-detection",
+      "nav": "Newspaper detection",
+      "title": "Extension: Newspaper Page Detection",
+      "badge": "In development",
+      "lead": "Building on the column detector to recognise whether a scanned page is a newspaper.",
+      "text": "**Goal:** automatically tell newspaper pages apart from magazines, posters, official letters and other documents, so each type can be routed to the right processing.\n\n**Approach:** each page is described by **16 layout features** taken from the OCR model's output, with the column detector's result as a key signal:\n- number of columns and whether the page is multi-column,\n- counts of text, picture and caption blocks,\n- share of the page covered by text and by pictures,\n- page aspect ratio and share of justified text,\n- variation in text-block height and number of small text blocks,\n- widest block relative to the page width,\n- how often captions sit directly under pictures,\n- whether a large picture dominates the top of the page (typical of covers),\n- block density and title-to-text ratio.\n\nThese features train a gradient-boosted classifier (**XGBoost**) on a balanced set of newspaper and non-newspaper pages.\n\n**Planned design:** a two-model setup in which the layout model decides when it is confident (above 0.8), and an image model such as MobileNet handles the uncertain cases, for example telling printed newspaper texture apart from clean digital layouts.\n\n**Current status:** this part is **not finished and is still in development**. So far only **one model (XGBoost)** has been trained and tested, on a small dataset. Next, more models will be evaluated (including the image-based fallback), the dataset will be expanded, and testing will use stricter train/test separation, so no final accuracy is reported yet."
+    }
+  ]
+}

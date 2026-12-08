@@ -1,0 +1,548 @@
+{
+  "slug": "apurba-ocr",
+  "order": 0,
+  "title": "Multilingual Document Intelligence OCR",
+  "subtitle": "Fine-tuning, optimising and serving a 2.7B vision-language model that reads Bengali, English and Hindi documents and returns structured, editable output, built at Apurba Technologies for a national initiative",
+  "category": "Industry Project · Vision-Language Models",
+  "date": "Oct 2025 – Nov 2026",
+  "cover": "/static/projects/apurba-ocr/cover.webp",
+  "summary": "At Apurba Technologies I worked on ApurbaOCR, a multilingual document-intelligence engine built under the Bangladesh Computer Council's EBLICT initiative and integrated into Kagoj.ai. I fine-tuned its 2.7B VLM with LoRA, served it with vLLM and FP8, cut processing time per page by 33%, and benchmarked it to 21.45× higher throughput with zero failed requests.",
+  "tags": [
+    "Vision-Language Model",
+    "Qwen2.5",
+    "LoRA",
+    "vLLM",
+    "FP8 Quantization",
+    "OCR",
+    "Layout Analysis",
+    "FastAPI",
+    "Bengali NLP"
+  ],
+  "metrics": [
+    {
+      "value": "39.2s → 26.3s",
+      "label": "Processing time per page (33% faster)"
+    },
+    {
+      "value": "21.45×",
+      "label": "Higher throughput, 1 → 64 concurrent requests"
+    },
+    {
+      "value": "127 / 127",
+      "label": "Requests succeeded under load (100%)"
+    },
+    {
+      "value": "18.3%",
+      "label": "Faster inference with FP8 quantization"
+    }
+  ],
+  "links": [
+    {
+      "label": "Private repository · access on request",
+      "url": "https://github.com/ZilanAlvi/Multilingual_Document_Intelligence_OCR",
+      "type": "github-private"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "What I Built",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts",
+    "config": "System configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Industry project · Apurba Technologies Limited"
+    },
+    {
+      "label": "Role",
+      "value": "Software Engineer, Machine Learning & AI"
+    },
+    {
+      "label": "Timeline",
+      "value": "October 2025 – November 2026"
+    },
+    {
+      "label": "Context",
+      "value": "Bangladesh Computer Council (BCC) EBLICT initiative · integrated into Kagoj.ai"
+    },
+    {
+      "label": "Model",
+      "value": "2.7B VLM: Qwen2.5-1.5B language model + 1.2B vision encoder"
+    },
+    {
+      "label": "Serving",
+      "value": "vLLM · FP8 · FastAPI · Docker · Supervisor · NGINX"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Government and business documents in Bangladesh often combine Bengali, English and Hindi, with complex layouts, tables and headings. Traditional OCR typically extracts flat text, losing structural information needed to search, edit and reuse document content.",
+    "**My Work:** Contributed to ApurbaOCR, a vision-language document intelligence system. I fine-tuned its 2.7B-parameter VLM using LoRA, worked on vLLM inference deployment with FP8 quantization, optimized page-processing workflows and prompts, developed table-layout processing, and benchmarked performance under concurrent workloads.",
+    "**The Results:** Reduced average processing time from **39.22 to 26.28 seconds per page (33% reduction)**. FP8 quantization improved inference speed by **18.3%**. Throughput increased **21.45×** between 1 and 64 concurrent requests, with **127 out of 127 requests succeeding**. Table-layout extraction achieved **87% accuracy** on complex, large-format tables."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "A large share of official and business records in Bangladesh exist only as scanned PDFs and images. They combine Bengali and English text, occasional Hindi, handwriting, multi-column layouts, tables, headers, footers and formulas. To be useful, these documents need to become searchable and editable while keeping their structure.",
+      "Traditional OCR produces a flat stream of text. It loses where each element sits on the page, which text belongs to a table cell, and how the document is formatted. It also struggles with Bengali script. A production system also has to process documents of 200+ pages reliably, serve many users at once, and do it fast enough to be practical."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Turn scanned multilingual documents into structured, editable output (JSON, Markdown, HTML and DOCX) that preserves layout, tables and formatting, served reliably and quickly enough for production use."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "How a document moves through ApurbaOCR, from upload to a ZIP of structured outputs.",
+    "mermaid": "flowchart LR\n    U([\"📄 PDF / image<br/>upload\"]) --> API[\"⚡ FastAPI<br/>/ml/ocr\"]\n\n    subgraph PRE [\"🧹  Pre-processing\"]\n        direction TB\n        P1[\"PDF → page images\"]\n        P2[\"Smart resize<br/>640K – 2.8M px\"]\n        P3[\"Adaptive batching<br/>for 200+ page PDFs\"]\n        P1 --> P2 --> P3\n    end\n\n    subgraph INF [\"🧠  Inference\"]\n        direction TB\n        PR[\"Task-specific prompts<br/>layout · text · tables\"]\n        VLLM[\"vLLM server<br/>2.7B VLM · FP8\"]\n        RT{\"Retry with<br/>backoff\"}\n        PR --> VLLM --> RT\n    end\n\n    subgraph POST [\"🧩  Post-processing\"]\n        direction TB\n        S1[\"Coordinate scaling<br/>to original page\"]\n        S2[\"Response cleaning<br/>+ language filtering\"]\n        S3[\"11 layout categories<br/>tables · fonts · alignment\"]\n        S1 --> S2 --> S3\n    end\n\n    subgraph OUT [\"📦  Outputs\"]\n        direction TB\n        O1[\"JSON\"]\n        O2[\"Markdown\"]\n        O3[\"HTML\"]\n        O4[\"DOCX\"]\n    end\n\n    ZIP([\"🗜️ Streaming ZIP<br/>response\"])\n\n    API --> PRE --> INF --> POST --> OUT --> ZIP\n\n    classDef io fill:#D97706,stroke:#92400E,color:#fff\n    classDef api fill:#DC2626,stroke:#991B1B,color:#fff\n    classDef pre fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef inf fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef post fill:#059669,stroke:#065F46,color:#fff\n    classDef out fill:#0D9488,stroke:#0F766E,color:#fff\n    class U,ZIP io\n    class API api\n    class P1,P2,P3 pre\n    class PR,VLLM,RT inf\n    class S1,S2,S3 post\n    class O1,O2,O3,O4 out"
+  },
+  "pipeline": [
+    {
+      "title": "Document-Processing Pipeline",
+      "description": "Worked on the pipeline that turns an uploaded PDF or image into structured output:\n1. Pages are rendered to images and resized to the model's preferred range (about 0.64–2.8 megapixels, in multiples of 28 pixels).\n2. The vision-language model detects the layout elements and extracts text, handwriting, tables and positions.\n3. Results are post-processed into **JSON, Markdown, HTML and DOCX**, and returned as a single ZIP file.\n\nThe system recognises **11 layout categories**: title, section header, text, list item, table, picture, caption, formula, footnote, page header and page footer."
+    },
+    {
+      "title": "Fine-Tuning the Vision-Language Model",
+      "description": "Fine-tuned a custom **2.7B-parameter vision-language model**, a Qwen2.5-1.5B language model paired with a 1.2B-parameter vision encoder, using **LoRA** (rank 16, alpha 32).\n\nTraining used gradient checkpointing, mixed precision (BF16) and early stopping, with memory-saving callbacks to avoid out-of-memory errors during evaluation. Experiments were tracked in Weights & Biases."
+    },
+    {
+      "title": "Serving with vLLM and FP8 Quantization",
+      "description": "Integrated the custom model architecture into **vLLM** and served it with **FP8 quantization**, which made inference **18.3% faster** with a **100% request success rate** and negligible extra memory.\n\nThe server is configured for concurrent requests and batched tokens, so many pages and users are handled in parallel on a single GPU."
+    },
+    {
+      "title": "Token-Efficient Prompt Templates",
+      "description": "Optimised task-specific prompt templates for document elements, layout detection, bounding boxes and text alignment. Removing unnecessary instructions **reduced input-token consumption** while keeping extraction quality, which also lowered processing time."
+    },
+    {
+      "title": "Table-Layout Processing",
+      "description": "Worked on the backend that reconstructs tables: identifying **row and column structure, cell boundaries and proportional dimensions**, including merged cells. Tables are generated as clean HTML with styling on every cell and JSON-safe escaping.\n\nThis reached **87% accuracy on complex, large-format tables**."
+    },
+    {
+      "title": "End-to-End Speed & Reliability",
+      "description": "Reduced average end-to-end processing time from **39.22 s to 26.28 s per page (33%)** while keeping every production safeguard:\n- **coordinate scaling** back to the original page size,\n- **language filtering** to remove stray Hindi output from Bengali documents,\n- **retries with exponential backoff** when the inference server is under pressure,\n- **adaptive batching** so 200+ page PDFs don't exhaust GPU memory, and\n- **zipped outputs** streamed back to the client."
+    },
+    {
+      "title": "Concurrency Benchmarking & Server Tuning",
+      "description": "Benchmarked the service from **1 to 64 concurrent requests**. All **127 of 127 requests succeeded**, and throughput rose **21.45×** to a peak of **0.677 requests per second (40.6 per minute)**.\n\nRan a vLLM configuration study (50 configurations, 200 requests each) comparing GPU memory utilisation, batch token limits, maximum concurrent sequences and tokenizer workers. It found a setting that cut typical latency by about **40%** at a modest throughput trade-off."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. A Vision-Language Model Instead of Classic OCR",
+      "paragraphs": [
+        "A single VLM reads the page as an image and returns text, layout categories, positions and table structure together, instead of chaining separate detection, recognition and table models."
+      ],
+      "why": "One model handles mixed scripts, complex layouts and tables consistently, and its output maps directly onto structured formats."
+    },
+    {
+      "title": "2. LoRA Fine-Tuning",
+      "paragraphs": [
+        "Rather than updating all 2.7B model parameters, I used Low-Rank Adaptation (LoRA) to fine-tune the model efficiently.",
+        "LoRA freezes the pretrained weights and introduces small trainable adapter matrices into selected layers. These adapters learn task-specific adjustments while preserving the original model weights."
+      ],
+      "why": "Reduced training memory and computational requirements, enabled faster experimentation with document-specific tasks and formatting, and allowed the original pretrained weights to remain unchanged."
+    },
+    {
+      "title": "3. vLLM + FP8 for Serving",
+      "paragraphs": [
+        "vLLM provides continuous batching and efficient GPU memory management; FP8 reduces the cost of each forward pass."
+      ],
+      "why": "18.3% faster inference with no loss of reliability. That translates directly into more pages per second on the same hardware."
+    },
+    {
+      "title": "4. Measure Under Realistic Load",
+      "paragraphs": [
+        "Instead of reporting single-request speed, the service was tested at 1, 2, 4, 8, 16, 32 and 64 concurrent requests, tracking success rate, latency percentiles and throughput."
+      ],
+      "why": "Production users arrive together. Load testing shows how the system really behaves and where the trade-off between throughput and latency lies."
+    },
+    {
+      "title": "5. Robustness Over Raw Speed",
+      "paragraphs": [
+        "Every speed optimisation kept the safeguards in place: coordinate scaling, language filtering, retries with backoff and adaptive batching."
+      ],
+      "why": "A faster pipeline that occasionally crashes on a 300-page PDF or returns misaligned boxes isn't usable in production."
+    },
+    {
+      "title": "6. Multiple Output Formats From One Pass",
+      "paragraphs": [
+        "A single inference pass produces JSON for systems, Markdown and HTML for the web, and DOCX for people who need to edit the document."
+      ],
+      "why": "Different consumers need different formats; generating them all from the same structured result keeps them consistent."
+    }
+  ],
+  "results": {
+    "title": "Concurrency benchmark",
+    "intro": "Load test of the production service at increasing numbers of simultaneous requests (one page per request). All 127 requests succeeded.",
+    "charts": [
+      {
+        "title": "Throughput by concurrent requests",
+        "unit": " req/s",
+        "decimals": 3,
+        "max": 0.8,
+        "series": [
+          {
+            "name": "Requests per second",
+            "color": "#4f46e5"
+          }
+        ],
+        "rows": [
+          {
+            "label": "1 request",
+            "values": [
+              0.0316
+            ]
+          },
+          {
+            "label": "2 requests",
+            "values": [
+              0.0579
+            ]
+          },
+          {
+            "label": "4 requests",
+            "values": [
+              0.1086
+            ]
+          },
+          {
+            "label": "8 requests",
+            "values": [
+              0.1988
+            ]
+          },
+          {
+            "label": "16 requests",
+            "values": [
+              0.3515
+            ]
+          },
+          {
+            "label": "32 requests",
+            "values": [
+              0.5282
+            ]
+          },
+          {
+            "label": "64 requests",
+            "values": [
+              0.6772
+            ]
+          }
+        ],
+        "note": "21.45× higher throughput at 64 concurrent requests (40.6 requests per minute)."
+      },
+      {
+        "title": "Average response time by concurrent requests",
+        "unit": " s",
+        "decimals": 1,
+        "max": 100,
+        "series": [
+          {
+            "name": "Average response time",
+            "color": "#0891b2"
+          }
+        ],
+        "rows": [
+          {
+            "label": "1 request",
+            "values": [
+              31.68
+            ]
+          },
+          {
+            "label": "2 requests",
+            "values": [
+              34.5
+            ]
+          },
+          {
+            "label": "4 requests",
+            "values": [
+              36.73
+            ]
+          },
+          {
+            "label": "8 requests",
+            "values": [
+              39.96
+            ]
+          },
+          {
+            "label": "16 requests",
+            "values": [
+              44.66
+            ]
+          },
+          {
+            "label": "32 requests",
+            "values": [
+              58.69
+            ]
+          },
+          {
+            "label": "64 requests",
+            "values": [
+              89.75
+            ]
+          }
+        ],
+        "note": "Latency grows far more slowly than load: 64× the requests takes about 2.8× as long."
+      }
+    ],
+    "headers": [
+      "Concurrent requests",
+      "Succeeded",
+      "Avg response",
+      "P95 response",
+      "Throughput"
+    ],
+    "rows": [
+      [
+        "1",
+        "1 / 1",
+        "31.7 s",
+        "31.7 s",
+        "0.032 req/s"
+      ],
+      [
+        "2",
+        "2 / 2",
+        "34.5 s",
+        "34.5 s",
+        "0.058 req/s"
+      ],
+      [
+        "4",
+        "4 / 4",
+        "36.7 s",
+        "36.8 s",
+        "0.109 req/s"
+      ],
+      [
+        "8",
+        "8 / 8",
+        "40.0 s",
+        "40.2 s",
+        "0.199 req/s"
+      ],
+      [
+        "16",
+        "16 / 16",
+        "44.7 s",
+        "45.5 s",
+        "0.352 req/s"
+      ],
+      [
+        "32",
+        "32 / 32",
+        "58.7 s",
+        "60.5 s",
+        "0.528 req/s"
+      ],
+      [
+        "64",
+        "64 / 64",
+        "89.8 s",
+        "94.1 s",
+        "0.677 req/s"
+      ]
+    ],
+    "tables": [
+      {
+        "title": "Headline improvements",
+        "headers": [
+          "Metric",
+          "Result"
+        ],
+        "rows": [
+          [
+            "Processing time per page",
+            "39.22 s → 26.28 s (−33%)"
+          ],
+          [
+            "FP8 inference speed-up",
+            "+18.3% faster"
+          ],
+          [
+            "Throughput, 1 → 64 concurrent",
+            "21.45× higher"
+          ],
+          [
+            "Requests succeeded under load",
+            "127 / 127"
+          ],
+          [
+            "Complex table-layout accuracy",
+            "87%"
+          ],
+          [
+            "Best vLLM config vs baseline",
+            "~40% lower latency"
+          ]
+        ]
+      }
+    ],
+    "notes": [
+      "The vLLM configuration study tested 50 server configurations with 200 requests each. Limiting maximum concurrent sequences lowered average latency percentiles by 40.4% (88.2 s → 52.5 s), in exchange for about 15% lower peak throughput, which suits latency-sensitive workloads."
+    ]
+  },
+  "training_config": [
+    [
+      "Model",
+      "2.7B VLM: Qwen2.5-1.5B + 1.2B vision encoder"
+    ],
+    [
+      "Fine-tuning",
+      "LoRA rank 16 / alpha 32 (≈ 56 GB VRAM)"
+    ],
+    [
+      "Training",
+      "BF16 mixed precision, gradient checkpointing, early stopping"
+    ],
+    [
+      "Tracking",
+      "Weights & Biases"
+    ],
+    [
+      "Inference server",
+      "vLLM with custom model registration"
+    ],
+    [
+      "Quantization",
+      "FP8"
+    ],
+    [
+      "Image input",
+      "≈ 0.64 – 2.8 MP, dimensions divisible by 28"
+    ],
+    [
+      "Large documents",
+      "Adaptive page batching, tested on 200+ page PDFs"
+    ],
+    [
+      "Languages",
+      "Bengali, English, Hindi (script preserved)"
+    ],
+    [
+      "Layout categories",
+      "11 (title, header, text, table, picture, formula, …)"
+    ],
+    [
+      "Outputs",
+      "JSON · Markdown · HTML · DOCX, streamed as ZIP"
+    ],
+    [
+      "API & deployment",
+      "FastAPI, Docker, Supervisor, NGINX, health checks"
+    ],
+    [
+      "Evaluation metrics",
+      "CER/WER, bounding-box IoU/F1, layout & formatting accuracy"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "Very large PDFs (200+ pages) could exhaust GPU memory and crash the inference server.",
+      "solution": "Added adaptive batching based on page count, careful memory cleanup, and retries with backoff that give the server time to recover instead of failing the whole document."
+    },
+    {
+      "challenge": "Long, generic prompts wasted input tokens on every page and slowed processing.",
+      "solution": "Rewrote them as compact, task-specific templates for layout, text, bounding boxes and alignment, cutting token usage while keeping extraction quality."
+    },
+    {
+      "challenge": "Bounding boxes predicted on resized images did not line up with the original page.",
+      "solution": "Scaled every coordinate back to the original page dimensions during post-processing, so visual outputs and DOCX layouts align correctly."
+    },
+    {
+      "challenge": "The model sometimes produced stray Hindi text in Bengali documents.",
+      "solution": "Added a language-filtering step that removes unintended script from extracted cells while preserving genuine multilingual content."
+    },
+    {
+      "challenge": "Higher throughput settings increased latency for individual users.",
+      "solution": "Ran a systematic configuration study of the vLLM server and chose settings based on latency percentiles, making the throughput/latency trade-off explicit."
+    }
+  ],
+  "learnings": [
+    "**Production ML is mostly systems work:** Model quality matters, but batching, memory management, retries and output formatting decide whether a model is usable.",
+    "**Benchmark the way users behave:** Concurrent load tests revealed behaviour that single-request timing never shows.",
+    "**Quantization is a practical win:** FP8 gave a meaningful speed-up with no loss of reliability.",
+    "**Prompts are part of performance:** Shorter, task-specific prompts improved speed as well as consistency.",
+    "**Every optimisation needs its safeguards:** Speed improvements only count if accuracy, alignment and robustness are preserved."
+  ],
+  "stack": [
+    {
+      "group": "Modelling",
+      "items": [
+        "Qwen2.5-1.5B",
+        "Vision encoder (1.2B)",
+        "PyTorch",
+        "Transformers",
+        "PEFT / LoRA",
+        "Flash Attention 2"
+      ]
+    },
+    {
+      "group": "Serving",
+      "items": [
+        "vLLM",
+        "FP8 quantization",
+        "FastAPI",
+        "Uvicorn",
+        "OpenAI-compatible API"
+      ]
+    },
+    {
+      "group": "Document Processing",
+      "items": [
+        "PyMuPDF",
+        "Pillow",
+        "BeautifulSoup",
+        "python-docx"
+      ]
+    },
+    {
+      "group": "Ops & Tracking",
+      "items": [
+        "Docker",
+        "Supervisor",
+        "NGINX",
+        "Weights & Biases"
+      ]
+    }
+  ],
+  "note": "This was built as part of my work at Apurba Technologies. The source code is proprietary and is not shown. The screenshots are real outputs from the system.",
+  "gallery": [
+    {
+      "src": "/static/projects/apurba-ocr/form-input-scan.webp",
+      "title": "Input: a scanned Bengali government form",
+      "caption": "A real typewritten training-nomination form from a Bangladeshi government office: an aged paper scan with numbered clauses, two ruled tables, bleed-through from the reverse side and a signature line. This is the only input the system receives."
+    },
+    {
+      "src": "/static/projects/apurba-ocr/form-layout-detection.webp",
+      "title": "Layout detection on the form",
+      "caption": "ApurbaOCR's layout output drawn on the page. 15 regions are found and labelled: list items (blue), both tables (pink), text (green) and the page footer, each with its bounding box. The faint text bleeding through from the back of the page is correctly ignored."
+    },
+    {
+      "src": "/static/projects/apurba-ocr/form-json.webp",
+      "title": "Structured JSON output",
+      "caption": "Each detected element becomes a JSON object with its bounding box, category and recognised Bengali text, plus the formatting fields I worked on: text alignment, page alignment, font size and font style. Tables are returned as HTML so their structure is preserved."
+    },
+    {
+      "src": "/static/projects/apurba-ocr/form-markdown.webp",
+      "title": "Markdown / HTML output with reconstructed tables",
+      "caption": "The same page rendered from the Markdown output. Both tables are rebuilt with merged header cells (rowspan/colspan), the numbered clauses keep their order, and alignment such as the right-aligned signature line is preserved."
+    },
+    {
+      "src": "/static/projects/apurba-ocr/form-manifest.webp",
+      "title": "Per-page manifest and timing breakdown",
+      "caption": "For every page the service writes a manifest linking the JSON, layout image, DOCX, Markdown and HTML outputs, together with a timing breakdown. Here model inference took 15.2 s of the 21.2 s total; resizing, prompting and post-processing take only milliseconds."
+    },
+    {
+      "src": "/static/projects/apurba-ocr/timing-log.webp",
+      "title": "Batch processing log",
+      "caption": "A per-file log from a batch run over images and a PDF. Smart resizing and pre-processing take well under a millisecond to a few milliseconds per file; almost all the time is model inference, which is why inference serving (vLLM and FP8) was the main optimisation target."
+    }
+  ]
+}

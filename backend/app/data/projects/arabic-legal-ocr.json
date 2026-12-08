@@ -1,0 +1,419 @@
+{
+  "slug": "arabic-legal-ocr",
+  "order": 1,
+  "title": "Arabic Legal Document OCR & Information Extraction",
+  "subtitle": "Fine-tuning a 4B vision-language model to turn scanned Arabic legal pages into structured, machine-readable JSON",
+  "category": "Vision-Language Model Fine-Tuning",
+  "date": "Nov 2026",
+  "cover": "/static/projects/arabic-legal-ocr/cover.webp",
+  "summary": "Fine-tuned Gemma 3 4B with LoRA on data distilled from Gemini 3 Flash, so a small model I can host myself reads Arabic legal documents and returns structured JSON. Error rates fell sharply and processing became about 3× faster per page.",
+  "tags": [
+    "Gemma 3",
+    "Gemini 3 Flash",
+    "VLM",
+    "LoRA / PEFT",
+    "Knowledge Distillation",
+    "LlamaFactory",
+    "vLLM",
+    "AWS EC2",
+    "W&B"
+  ],
+  "metrics": [
+    {
+      "value": "89.8% → 19.6%",
+      "label": "Character Error Rate (CER)"
+    },
+    {
+      "value": "47.1% → 16.8%",
+      "label": "Word Error Rate (WER)"
+    },
+    {
+      "value": "93s → 32s",
+      "label": "Processing time per page"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/ZilanAlvi/Arabic-Legal-Document-OCR-Information-Extraction",
+      "type": "github"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Independent AI/ML Engineering Project"
+    },
+    {
+      "label": "Role",
+      "value": "End-to-end development: dataset creation, prompt engineering, LoRA fine-tuning, evaluation, and deployment"
+    },
+    {
+      "label": "Timeline",
+      "value": "November 2026"
+    },
+    {
+      "label": "Base Model",
+      "value": "Google Gemma 3 4B IT (Vision-Language Model)"
+    },
+    {
+      "label": "Fine-Tuning",
+      "value": "LoRA (Rank 96) with LlamaFactory"
+    },
+    {
+      "label": "Deployment",
+      "value": "vLLM · OpenAI-compatible API · AWS EC2 GPU"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Government and legal institutions rely on scanned Arabic documents that are difficult to search and digitize. Conventional OCR systems often struggle with complex Arabic typography, legal terminology, and document layouts.",
+    "**The Approach:** Used Gemini 3 Flash as a teacher model to generate synthetic OCR training data from 2,000+ page images. Reviewed and refined the annotations to establish a ground-truth dataset of 231 documents, then fine-tuned an open-weight Gemma 3 4B model using LoRA.",
+    "**The Results:** Reduced Character Error Rate (CER) from 89.77% to 19.59% and Word Error Rate (WER) from 47.12% to 16.78%. Reduced average processing time from 93 to 32 seconds per image, with deployment on a self-hosted GPU server, reducing reliance on paid per-page OCR APIs."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "Arabic legal and administrative documents—including decrees, circulars, court procedures, and official correspondence—are often preserved as scanned PDFs rather than searchable digital text.",
+      "Extracting information from these documents is challenging. They contain right-to-left text, numbered clauses, complex tables, official stamps, seals, signatures, and Hijri/Gregorian dates, often captured in low-quality scans.",
+      "The base Gemma 3 4B model struggled significantly with these documents, producing a Character Error Rate (CER) of nearly 90%. While larger commercial models can deliver better recognition, processing every page through paid cloud APIs introduces recurring costs and potential data-privacy concerns when handling sensitive legal records."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Develop and deploy a compact, self-hosted Arabic document recognition model that accurately processes legal documents and converts their contents into clean, structured JSON for downstream applications."
+  },
+  "pipeline": [
+    {
+      "title": "PDF Processing & Image Preparation",
+      "description": "Converted PDF pages into high-quality images at 200 DPI, then applied grayscale conversion, fixed-width resizing, and 1.5× contrast enhancement. This standardized document inputs, improved text visibility, and reduced image dimensions to control visual input-token consumption."
+    },
+    {
+      "title": "Structured Extraction Schema & Prompt Engineering",
+      "description": "Designed a comprehensive JSON extraction schema covering document classification, issuing authorities, reference numbers, Hijri and Gregorian dates, full Arabic text, legal articles, numbered clauses, tables, lists, charts, stamps, seals, signatures, signatories, routing information, and confidence scores. Developed token-efficient, task-specific prompts that guide the model to produce consistent structured JSON while minimizing unnecessary prompt instructions and input-token consumption. Enforced strict output rules to preserve original Arabic text without translation or transliteration."
+    },
+    {
+      "title": "Synthetic Data Generation Through Knowledge Distillation",
+      "description": "Used Gemini 3 Flash as a teacher model to generate structured annotations for 2,058 Arabic legal document page images using the extraction schema. Developed an automated data-generation pipeline with LiteLLM to orchestrate model requests and capture structured responses, creating training examples for the smaller open-weight model."
+    },
+    {
+      "title": "Data Curation & Human Review",
+      "description": "Implemented a Human Review Feedback Loop (HRFL) to improve annotation reliability. Filtered truncated responses, invalid JSON, and duplicate pages, then manually reviewed and refined the generated annotations. Established a curated ground-truth dataset of 231 Arabic legal documents for supervised fine-tuning and evaluation."
+    },
+    {
+      "title": "Task Decomposition & Dataset Preparation",
+      "description": "Decomposed each document annotation into two focused training tasks. Task 1 handles page-level text recognition and structural extraction, including paragraphs, tables, lists, and legal articles. Task 2 handles document metadata, classification, dates, stamps, signatures, issuing authorities, and routing information. This separation reduced output complexity, improved task focus, and helped the smaller model learn structured extraction within its context window."
+    },
+    {
+      "title": "LoRA Fine-Tuning & Checkpoint Optimization",
+      "description": "Fine-tuned Gemma 3 4B IT using Supervised Fine-Tuning (SFT) with LoRA through LlamaFactory. Applied rank-96 LoRA adapters across all linear layers to provide sufficient adaptation capacity while keeping the number of trainable parameters manageable. Experimented with training configurations and monitored training and validation loss across checkpoints, rather than relying on a single training run. Used a 12,000-token cutoff, batch size 1, gradient accumulation 8, learning rate 1e-4, cosine scheduling, 20 epochs, and BF16 precision. Evaluated checkpoints at regular intervals and tracked experiments using Weights & Biases. Reserved three complete PDFs for validation to prevent document-level data leakage."
+    },
+    {
+      "title": "Model Merging, Evaluation & Production Serving",
+      "description": "Selected the fine-tuned adapter, merged its LoRA weights into the base Gemma 3 4B model, and verified inference consistency after merging. Evaluated the resulting model against the original baseline using Character Error Rate (CER) and Word Error Rate (WER). Experimented with deployment on an AWS EC2 GPU instance using vLLM 0.15.0 and an OpenAI-compatible API. Tuned inference-serving configurations and concurrency to improve throughput. Reduced average document processing time from approximately 93 seconds to 32 seconds per image."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Teacher–Student Knowledge Distillation Instead of Manual Annotation",
+      "paragraphs": [
+        "Manually transcribing thousands of dense Arabic legal pages into structured JSON would be time-consuming and difficult to scale. Instead, I used Gemini 3 Flash as a teacher model to generate initial annotations across 2,058 page images. A Human Review Feedback Loop (HRFL) was then used to inspect, correct, and curate the generated labels, resulting in a ground-truth dataset of 231 documents."
+      ],
+      "why": "This accelerated dataset creation while combining the annotation capabilities of a larger model with human-reviewed training data for a smaller, self-hosted model."
+    },
+    {
+      "title": "2. A Specialized 4B Model Instead of a Larger General-Purpose Model",
+      "paragraphs": [
+        "Larger models offer broader capabilities but require more computational resources and can introduce higher inference costs. I chose Gemma 3 4B IT and adapted it specifically for Arabic legal document recognition and structured information extraction."
+      ],
+      "why": "A specialized smaller model offers a more practical deployment footprint, greater control over inference infrastructure, and less dependence on external AI services."
+    },
+    {
+      "title": "3. LoRA Instead of Full-Parameter Fine-Tuning",
+      "paragraphs": [
+        "Full fine-tuning requires updating the entire model, increasing GPU memory requirements, computational overhead, and checkpoint storage. I used Low-Rank Adaptation (LoRA), training lightweight adapter matrices while keeping the original model weights frozen. I experimented with training configurations and adapter checkpoints to identify the best-performing model."
+      ],
+      "why": "LoRA made experimentation more manageable on limited GPU resources, reduced the number of trainable parameters, and allowed the resulting adapter to be merged into the base model for deployment."
+    },
+    {
+      "title": "4. Document-Level Validation Instead of Random Page Splitting",
+      "paragraphs": [
+        "Pages from the same PDF often share formatting, terminology, headers, and document layouts. Randomly splitting pages could allow similar content from the same document to appear in both training and validation datasets, producing misleading evaluation results.",
+        "I reserved three complete PDFs for validation, ensuring that their pages were excluded from training."
+      ],
+      "why": "Document-level separation provides a more realistic assessment of how well the model generalizes to previously unseen legal documents."
+    },
+    {
+      "title": "5. Task Decomposition Instead of Single-Pass Extraction",
+      "paragraphs": [
+        "Extracting complete document text, tables, classification, dates, signatures, and metadata in one response creates a complex generation task, particularly for a 4B model.",
+        "I separated the process into two focused tasks:"
+      ],
+      "list": [
+        "**Text & Layout Extraction:** Arabic text, paragraphs, legal articles, lists, tables, and structural relationships.",
+        "**Metadata Extraction:** Document classification, reference numbers, dates, issuing authorities, stamps, signatures, and routing information."
+      ],
+      "why": "Smaller, focused generation tasks reduce output complexity, make training examples more manageable, and help the model learn distinct extraction responsibilities."
+    },
+    {
+      "title": "6. Token-Efficient Prompt Engineering",
+      "paragraphs": [
+        "Detailed extraction schemas are necessary for consistent structured output, but lengthy instructions and repeated descriptions consume valuable context-window capacity and increase inference overhead.",
+        "I developed task-specific prompt templates with explicit extraction instructions, structured field definitions, and output constraints. The prompts were designed to avoid unnecessary repetition while preserving the information needed for accurate JSON generation."
+      ],
+      "why": "More efficient prompts reduce unnecessary input-token consumption, preserve context capacity for document content, and make structured extraction more efficient."
+    },
+    {
+      "title": "7. Structured JSON Instead of Unstructured OCR Text",
+      "paragraphs": [
+        "Plain OCR text is difficult for downstream applications to interpret reliably. Legal document processing requires identifiable fields such as document numbers, dates, issuing authorities, signatories, legal articles, and table structures.",
+        "I designed a comprehensive JSON schema and incorporated output validation and JSON repair to handle malformed responses before passing the results to downstream systems."
+      ],
+      "why": "Structured output makes extracted information easier to validate, query, store, integrate, and consume through other applications."
+    },
+    {
+      "title": "8. Self-Hosted Inference Instead of Continuous Cloud API Dependence",
+      "paragraphs": [
+        "Using a commercial model API for every document page introduces recurring usage costs, external service dependencies, and potential data-governance concerns.",
+        "I deployed the fine-tuned Gemma model on an AWS EC2 GPU instance using vLLM and an OpenAI-compatible API. I also experimented with inference configuration and concurrency optimization to improve serving throughput."
+      ],
+      "why": "Self-hosted inference provides greater control over deployment, processing, infrastructure, and data handling while reducing dependence on third-party per-page OCR services."
+    }
+  ],
+  "results": {
+    "intro": "Evaluated on held-out documents and compared with the base Gemma 3 4B model. Lower is better for every metric.",
+    "headers": [
+      "Metric",
+      "Base Gemma 3 4B",
+      "Fine-tuned model",
+      "Change"
+    ],
+    "rows": [
+      [
+        "Character Error Rate (CER)",
+        "89.77%",
+        "19.59%",
+        "−70.2 pts"
+      ],
+      [
+        "Word Error Rate (WER)",
+        "47.12%",
+        "16.78%",
+        "−30.3 pts"
+      ],
+      [
+        "Processing time per page",
+        "93 s",
+        "32 s",
+        "≈2.9× faster"
+      ]
+    ],
+    "notes": [
+      "Training loss fell from about 1.5 to 0.28 in the run shown in the training curves below.",
+      "The final model runs as an OpenAI-compatible API, so any application can call it with a standard client library."
+    ],
+    "tables": [
+      {
+        "title": "Validation loss by checkpoint",
+        "headers": [
+          "Checkpoint",
+          "Evaluation loss"
+        ],
+        "rows": [
+          [
+            "50",
+            "0.3018"
+          ],
+          [
+            "100",
+            "0.2237"
+          ],
+          [
+            "150",
+            "0.1904"
+          ],
+          [
+            "200",
+            "0.1740"
+          ],
+          [
+            "250",
+            "0.1709"
+          ],
+          [
+            "300",
+            "0.1600"
+          ],
+          [
+            "350",
+            "0.1651"
+          ],
+          [
+            "400",
+            "0.1608"
+          ]
+        ],
+        "highlight": 5,
+        "note": "Lowest recorded validation loss: **Checkpoint-300: 0.1600**"
+      }
+    ],
+    "title": "Base vs fine-tuned model"
+  },
+  "gallery": [
+    {
+      "src": "/static/projects/arabic-legal-ocr/input-document.webp",
+      "title": "Input: a real Arabic legal page",
+      "caption": "A page from a Saudi court-procedure guide on video hearings. It has a right-to-left, two-column layout with numbered clauses 01–09. The model gets only this image."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/extracted-json.webp",
+      "title": "Output: structured JSON from the fine-tuned model",
+      "caption": "The response from the model served with vLLM, parsed into JSON. It captures the subject, keywords and the full text in Arabic script with line breaks kept, and correctly reports that the page has no tables."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/extracted-json-lists.webp",
+      "title": "Output: the numbered clauses as a list",
+      "caption": "The same response, further down. The model recognised the numbered clauses and returned them as an ordered list. It also filled in the has_charts, legal_articles and structural_elements fields, so applications can read the page's structure directly."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/training-curves.webp",
+      "title": "Training: loss, learning rate and gradient norm",
+      "caption": "Weights & Biases dashboard. Training loss drops from about 1.5 to about 0.28 and the gradient norm settles from 5.8 to below 1, which points to stable training. The learning rate rises during the warm-up phase before the cosine decay."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/eval-loss.webp",
+      "title": "Validation loss on held-out documents",
+      "caption": "Loss on documents the model never trained on falls from 0.81 to 0.28 and keeps improving. It tracks the training loss closely, so the model is learning patterns that carry over to new documents rather than memorising pages."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/eval-throughput.webp",
+      "title": "Evaluation speed",
+      "caption": "Evaluation runtime and throughput logged at each checkpoint. Throughput holds steady at about 4.3 samples per second, so evaluation cost stayed predictable throughout training."
+    }
+  ],
+  "training_config": [
+    [
+      "Base model",
+      "google/gemma-3-4b-it"
+    ],
+    [
+      "Method",
+      "Supervised fine-tuning (SFT) with LoRA"
+    ],
+    [
+      "LoRA rank / targets",
+      "96 / all linear layers"
+    ],
+    [
+      "Learning rate",
+      "1e-4, cosine schedule, 10% warm-up"
+    ],
+    [
+      "Effective batch size",
+      "8 (1 per device × 8 gradient accumulation)"
+    ],
+    [
+      "Max sequence length",
+      "12,000 tokens"
+    ],
+    [
+      "Precision",
+      "bfloat16"
+    ],
+    [
+      "Evaluation / checkpoints",
+      "Every 50 steps"
+    ],
+    [
+      "Training framework",
+      "LlamaFactory + Hugging Face Transformers + PEFT"
+    ],
+    [
+      "Experiment tracking",
+      "Weights & Biases"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "No labelled dataset existed for Arabic legal documents in this structured format.",
+      "solution": "Built one with knowledge distillation from a stronger model, then improved quality with automatic JSON validation, de-duplication and human review."
+    },
+    {
+      "challenge": "A single response covering the full 12-section schema was very long and hard for a small model to produce reliably.",
+      "solution": "Split the work into two focused tasks (text and layout vs. metadata), which shortened each output and made training more stable."
+    },
+    {
+      "challenge": "Arabic text was being translated or romanised, and Hijri and Gregorian dates were mixed up.",
+      "solution": "Wrote explicit schema rules with right and wrong examples: keep the original script, keep document numbers exactly as written, and separate the main document date from referenced dates."
+    },
+    {
+      "challenge": "The fine-tuned model used LoRA adapters, and the inference pipeline required an efficient deployment approach to reduce processing time.",
+      "solution": "Merged the trained LoRA adapter weights into the Gemma 3 4B base model to create a unified model for inference. Combined this with image preprocessing (grayscale conversion, resizing, and contrast enhancement) and vLLM serving optimizations. The resulting pipeline reduced processing time from **93 seconds to 32 seconds per page (approximately 2.9× faster)**."
+    }
+  ],
+  "learnings": [
+    "**Data quality can outweigh model size:** A carefully curated, task-specific dataset can turn a relatively small 4B model into an effective specialist for a focused domain.",
+    "**Evaluation must reflect real-world generalization:** Splitting validation data by entire documents rather than individual pages helped prevent data leakage and provided a more reliable assessment of performance on unseen documents.",
+    "**Prompt and schema design are part of AI engineering:** Explicit extraction rules, structured output definitions, and positive and negative examples improved the quality of teacher-generated annotations and, consequently, the student model's training data.",
+    "**Task decomposition improves reliability:** Breaking complex document extraction into separate text-and-layout and metadata tasks made the outputs more manageable and helped the smaller model handle a complex schema.",
+    "**Model quality and deployment efficiency are separate challenges:** Fine-tuning improved recognition quality, while adapter merging and inference-pipeline optimization helped make the resulting model more practical to serve."
+  ],
+  "stack": [
+    {
+      "group": "Modelling",
+      "items": [
+        "Gemma 3 4B IT",
+        "PyTorch",
+        "Hugging Face Transformers",
+        "PEFT / LoRA",
+        "LlamaFactory"
+      ]
+    },
+    {
+      "group": "Data",
+      "items": [
+        "Gemini 3 Flash (teacher)",
+        "LiteLLM",
+        "pdf2image",
+        "Pillow",
+        "json-repair"
+      ]
+    },
+    {
+      "group": "Evaluation & tracking",
+      "items": [
+        "CER / WER",
+        "Weights & Biases"
+      ]
+    },
+    {
+      "group": "Serving",
+      "items": [
+        "vLLM",
+        "OpenAI-compatible API",
+        "AWS EC2 (GPU)"
+      ]
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "How I Built It",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts"
+  },
+  "config_images": [
+    {
+      "src": "/static/projects/arabic-legal-ocr/lora-config-1.webp",
+      "title": "LoRA config: method, dataset and output",
+      "caption": "Supervised fine-tuning (stage: sft) with LoRA rank 96 on all linear layers, the Gemma 3 chat template, a 12,000-token cutoff, and a checkpoint saved every 50 steps."
+    },
+    {
+      "src": "/static/projects/arabic-legal-ocr/lora-config-2.webp",
+      "title": "LoRA config: training and evaluation",
+      "caption": "Batch size 1 with 8 gradient-accumulation steps, learning rate 1e-4 with a cosine schedule and 10% warm-up, bf16 precision, 20 epochs, evaluation every 50 steps, and results logged to Weights & Biases."
+    }
+  ],
+  "availability": {
+    "title": "Model Availability",
+    "text": "The fine-tuned LoRA adapter (`checkpoint-300`, approximately 715 MB) is available on [Google Drive](https://drive.google.com/file/d/1UftG_5bAusE1AdWJ9leVoy2qRxiTMpLl/view?usp=sharing) for inspection. The merged model, combining the Gemma 3 4B base weights with the trained LoRA adapter, is retained locally and is not publicly hosted due to its storage requirements."
+  }
+}

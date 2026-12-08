@@ -1,0 +1,16 @@
+node_modules/
+backend/frontend_dist/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.DS_Store
+frontend/dist/
+*.log
+.vscode/
+.idea/
+Thumbs.db
+
+# Personal drafting notes (not part of the site)
+project_txt

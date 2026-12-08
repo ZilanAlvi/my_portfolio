@@ -1,0 +1,1070 @@
+{
+  "slug": "doc-intelligence",
+  "order": 0.25,
+  "title": "AI-Powered Document Intelligence System",
+  "subtitle": "An end-to-end system that reads invoices in any format (PDFs, phone photos, scans, Excel, CSV, English and Bangla), extracts and validates their data, makes it searchable and answerable in plain language, and measures its own accuracy",
+  "category": "End-to-End AI System · OCR + LLM + RAG",
+  "date": "Dec 2026",
+  "cover": "/static/projects/doc-intelligence/cover.webp",
+  "summary": "A full document-intelligence platform built end to end: OCR with benchmark-driven engine routing, grounded LLM extraction that never invents values, rule-based validation with a review queue, a PostgreSQL job queue with parallel workers, hybrid search and a cited RAG chat. On a 48-file labeled dataset it extracted 385/385 fields correctly with 0% hallucination and answered 40/40 chat questions correctly and faithfully.",
+  "tags": [
+    "Document AI",
+    "OCR",
+    "PaddleOCR",
+    "EasyOCR",
+    "LLM Extraction",
+    "Gemini",
+    "Groq",
+    "RAG",
+    "pgvector",
+    "Hybrid Search",
+    "FastAPI",
+    "PostgreSQL",
+    "React",
+    "LLM-as-a-Judge",
+    "Evaluation"
+  ],
+  "metrics": [
+    {
+      "value": "100% (385/385)",
+      "label": "Invoice fields extracted correctly"
+    },
+    {
+      "value": "0.0%",
+      "label": "Hallucination rate (invented values)"
+    },
+    {
+      "value": "40 / 40",
+      "label": "Chat answers correct and 100% faithful"
+    },
+    {
+      "value": "3.35 → 11.97",
+      "label": "Documents/min with 1 → 4 workers (3.57×)"
+    }
+  ],
+  "links": [],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "What I Built",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "facts": "Project Facts",
+    "config": "System configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Individual project · built end to end from a 7-part engineering brief"
+    },
+    {
+      "label": "Role",
+      "value": "Sole developer: backend, AI pipeline, frontend, testing and evaluation"
+    },
+    {
+      "label": "Timeline",
+      "value": "December 2026"
+    },
+    {
+      "label": "Scope",
+      "value": "Document processing · AI extraction · validation · REST API · database & search · web UI · testing & evaluation"
+    },
+    {
+      "label": "Evaluation",
+      "value": "48 labeled files, 7 formats, 40 labeled chat questions, run on the real system"
+    },
+    {
+      "label": "Tests",
+      "value": "194 automated tests in 15 test files"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** A company receives thousands of business documents a day: invoices as digital PDFs, crooked phone photos, poor scans, multi-sheet Excel files and CSVs, some in Bangla. Staff type the data in by hand, check the sums and later struggle to find documents again. It is slow, error-prone and does not scale.",
+    "**My Work:** I designed and built the whole system: upload checks, a PostgreSQL job queue with parallel worker processes, OCR with automatic engine routing (including Bangla), grounded LLM extraction with evidence for every field, code-based validation with a review queue, manual corrections with an audit trail, hybrid search, a cited RAG chat with memory and an answer cache, a React interface, 194 automated tests and a separate evaluation system with an LLM judge.",
+    "**The Results:** On a labeled dataset of 48 files in 7 formats, the real pipeline extracted **385/385 fields correctly (100% precision, recall and F1) with 0% hallucination**. The chat answered **40/40 questions correctly with 100% faithfulness**. Throughput grew almost linearly with workers, **from 3.35 to 11.97 documents per minute (3.57×) with 4 workers**, with no change in accuracy. For Bangla photos, my OCR hybrid read **97.5% of characters** where the main engine read only 18%."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "Business documents arrive in every possible shape. A clean digital PDF has a text layer; a phone photo is taken at an angle in uneven light; a scan is noisy and blurred; a spreadsheet has several sheets; a CSV has broken encoding; some invoices are written in Bangla with Bangla digits. Some files are simply corrupted or empty.",
+      "Reading the text is only the first step. The invoice fields must be extracted without guessing, the numbers must be checked (do the line items add up to the subtotal, does subtotal plus tax equal the total, is this invoice a duplicate?), doubtful records must go to a person, and everything must stay searchable later. The work must also run in the background at scale, survive AI outages and worker crashes, and prove its accuracy with real measurements instead of claims."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Turn any invoice file into validated, structured data that can be reviewed, corrected, searched and questioned in plain language, with every answer traceable to its source, and measure the accuracy, speed and reliability of the whole system on a labeled dataset."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "The API never does the heavy work itself: it checks the file, queues a job and answers at once. Worker processes run the five-stage pipeline, everything lands in one PostgreSQL database, and search, chat and the evaluation system all read from it.",
+    "mermaid": "flowchart LR\n    U([\"📄 PDF · photo · scan<br/>Excel · CSV\"]) --> API[\"⚡ FastAPI<br/>upload checks<br/>202 Accepted\"]\n    API --> Q[(\"🗂️ Job queue<br/>PostgreSQL<br/>SKIP LOCKED\")]\n    Q --> W\n\n    subgraph W [\"⚙️  Worker processes × N\"]\n        direction TB\n        I[\"1 · Ingestion<br/>text layer · OCR · pandas\"]\n        E[\"2 · AI extraction<br/>JSON + evidence · grounding\"]\n        V[\"3 · Validation (code)<br/>PASSED · REVIEW · FAILED\"]\n        S[\"4 · Storage\"]\n        X[\"5 · Indexing<br/>chunks + embeddings\"]\n        OCR[\"🔍 OCR routing<br/>PaddleOCR · Indra fallback<br/>Indra + EasyOCR for Bangla\"]\n        LLM[\"🧠 LLM gateway<br/>Gemini → Groq fallback\"]\n        I --> E --> V --> S --> X\n        OCR -.- I\n        LLM -.- E\n    end\n\n    W --> DB[(\"🐘 PostgreSQL<br/>pgvector · full-text<br/>13 tables\")]\n    DB --> C\n\n    subgraph C [\"💬  Search & chat\"]\n        direction TB\n        HS[\"Hybrid search<br/>keyword + semantic · RRF\"]\n        RAG[\"RAG chat · memory<br/>rewriting · cache · citations\"]\n        HS --> RAG\n    end\n\n    C --> UI([\"🖥️ React UI · CLI\"])\n    EV[\"📊 Evaluation<br/>48 labeled files<br/>LLM judge\"] -. \"runs the real pipeline\" .-> API\n\n    classDef io fill:#D97706,stroke:#92400E,color:#fff\n    classDef api fill:#DC2626,stroke:#991B1B,color:#fff\n    classDef work fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef ocr fill:#0891B2,stroke:#0E7490,color:#fff\n    classDef ai fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef db fill:#059669,stroke:#065F46,color:#fff\n    classDef chat fill:#0D9488,stroke:#0F766E,color:#fff\n    classDef ev fill:#475569,stroke:#1E293B,color:#fff\n    class U,UI io\n    class API api\n    class I,E,V,S,X work\n    class OCR ocr\n    class LLM ai\n    class Q,DB db\n    class HS,RAG chat\n    class EV ev"
+  },
+  "pipeline": [
+    {
+      "title": "Safe Upload & Intake API",
+      "description": "Built the FastAPI upload endpoint that accepts many files in one request and replies **202 Accepted** immediately. Before anything is queued, each file is checked:\n- the type is supported (PDF, JPG, PNG, TIFF, BMP, WEBP, XLSX, XLS, CSV, plus Word, PowerPoint, HTML and text);\n- the **content really matches the type** (magic bytes, not just the file name);\n- size, page and pixel limits;\n- an exact re-upload (same **SHA-256** fingerprint) is recorded as a duplicate instead of being processed again.\n\n**Why:** broken or disguised files are rejected with a clear reason instead of crashing a worker, and per-client rate limits plus security headers protect the AI quota and the API."
+    },
+    {
+      "title": "Background Job Queue & Parallel Workers",
+      "description": "Built the job queue inside PostgreSQL. Each worker is a separate process with its own OCR engine and claims jobs with `FOR UPDATE SKIP LOCKED`, so two workers never take the same job. Workers send a heartbeat while they work, and a supervisor restarts any worker that crashes.\n- AI errors are retried with a growing delay, up to 3 attempts;\n- unreadable files fail at once, because a retry would fail the same way;\n- if a heartbeat stops, the job goes back into the queue;\n- failed documents can be reprocessed one by one or all at once.\n\n**Why:** uploads of hundreds of files return instantly, progress is visible live, and throughput scales with the number of workers (3.35 → 11.97 documents/min from 1 to 4 workers)."
+    },
+    {
+      "title": "Ingestion: Reading Every Format",
+      "description": "Each file type takes the fastest reliable path:\n- **digital PDF pages** are read directly from their text layer (PyMuPDF); only scanned pages go to OCR;\n- **images and scanned pages** get adaptive preprocessing (upscaling, denoising, contrast, deskew) **only when the page needs it**;\n- **Excel and CSV** are parsed with pandas, keeping every sheet;\n- multi-page PDFs and TIFFs are handled page by page.\n\n**Why:** OCR is the slowest stage on a CPU, so skipping it for text-layer pages and skipping preprocessing for clean images saves time without losing accuracy."
+    },
+    {
+      "title": "Benchmark-Driven OCR Routing (English & Bangla)",
+      "description": "I benchmarked OCR engines on 27 image and scanned files (414 labeled values) and on a hard Bangla phone photo, then routed pages based on the results:\n- **PaddleOCR PP-OCRv5** is the main engine (99.0% text accuracy on English invoices);\n- **Indra OCR** is the fallback when PaddleOCR crashes or finds no text (98.8%, about 8× faster);\n- pages with **30% or more Bangla script** are detected automatically and sent to an **Indra + EasyOCR hybrid**: Indra finds the text lines and EasyOCR reads the Bangla letters and digits.\n\n**Why:** PaddleOCR read only **18% of Bangla characters**; the hybrid read **97.5%** and recovered all 11 key values, so routing, not a single engine, was the right answer."
+    },
+    {
+      "title": "Grounded AI Extraction",
+      "description": "Gemini (`gemini-3.5-flash-lite`) in JSON mode extracts the 9 invoice fields (number, date, supplier, customer, subtotal, tax, tax rate, total, currency) plus every line item. Each field comes with its **evidence** (the text it came from) and a status: **found**, **uncertain** or **missing**.\n\nCode then checks the answer against the document: any value that cannot be found in the text is **dropped**, and missing values (for example a tax that is not printed) are **never calculated**.\n\n**Why:** an invented number in financial data is worse than an empty field. This grounding check is why the hallucination rate stayed at **0%**."
+    },
+    {
+      "title": "Validation Rules & Review Queue",
+      "description": "Validation is plain code, not AI, so it is deterministic and explainable:\n- missing required fields;\n- unreadable dates and amounts;\n- line items that do not add up to the subtotal;\n- subtotal plus tax that does not equal the total;\n- duplicate invoices (same supplier and invoice number in another file).\n\nEvery invoice gets **PASSED**, **NEEDS REVIEW** (warnings) or **FAILED** (real errors), each with readable reasons. The \"Needs review\" filter works as the review queue.\n\n**Why:** money checks must be exact and repeatable; an LLM is the wrong tool for arithmetic that decides whether a record is trusted."
+    },
+    {
+      "title": "Manual Corrections with an Audit Trail",
+      "description": "In the web interface a reviewer can **correct** any field or line item, or **confirm** an uncertain value as correct. Saving a change:\n1. validates the invoice again at once;\n2. stores the old value, new value, who, why and when in the correction history;\n3. re-indexes the document with new embeddings.\n\n**Why:** a human stays in control of doubtful data, every change is traceable, and search and chat use the corrected value immediately."
+    },
+    {
+      "title": "Database & Hybrid Search",
+      "description": "Designed a PostgreSQL schema of 13 tables (documents, pages, invoices, line items, validation issues, corrections, jobs, processing events, search chunks, conversations, messages, answer cache, migrations) with **pgvector** and **pg_trgm**.\n\nEach document is split into an **invoice summary** passage and **page text** passages. Every passage gets a 768-dimension Gemini embedding (HNSW index) and a full-text index (GIN). Search runs in three modes:\n- **keyword** for exact words and invoice numbers;\n- **semantic** for the same meaning in different words;\n- **hybrid**, which merges both rankings with **reciprocal rank fusion**.\n\nResults can be filtered by status, supplier, customer, amount and date, and always show the source file, page and validation status."
+    },
+    {
+      "title": "RAG Chat with Memory, Citations & a Safe Cache",
+      "description": "Built a chat that answers **only from the user's documents**:\n1. **Memory:** a running summary of older turns plus the latest messages.\n2. **Question rewriting:** a follow-up like \"and the tax?\" becomes \"What is the tax of invoice 1047?\".\n3. **Targeting:** if the question names an invoice or file, only that document is searched.\n4. **Answer cache:** exact repeats are answered instantly; a similar question is accepted only if it names the same invoices and numbers and an LLM check confirms the same meaning. A cached answer is never used after a document changes.\n5. **Answer:** cited passages, live validation status and corrected values; \"not found\" instead of guessing.\n\nA `\\error <file>` command explains why a document needs review, and a command-line client (`query.py`) offers the same chat."
+    },
+    {
+      "title": "LLM Gateway with Automatic Fallback",
+      "description": "All model calls go through one gateway. If Gemini fails or is rate-limited, **Groq** (`openai/gpt-oss-20b`) answers instead and Gemini is skipped for 60 seconds. Every answer and every extraction records **which model produced it**. All model names are settings, so any model can be swapped without code changes.\n\n**Why:** one provider's outage cannot stop the system. In one evaluation run Gemini was rate-limited and Groq answered 11 of the 40 questions, still with 100% correctness and faithfulness."
+    },
+    {
+      "title": "React Web Interface",
+      "description": "Built the React + TypeScript + Vite + Tailwind interface (TanStack Query for live data):\n- **Documents:** drag-and-drop upload of many files, live progress through each stage, reprocess and delete;\n- **Document page:** the original file next to the extracted fields, their evidence and status, review reasons, page text and the processing history with stage timings;\n- **Invoices:** every document as one structured invoice, with filters and the review queue;\n- **Search** and **Chat**, with sources shown for every result and answer.\n\nThe REST API also has interactive Swagger documentation."
+    },
+    {
+      "title": "Automated Tests",
+      "description": "Wrote **194 automated tests** in 15 test files covering document processing, OCR, spreadsheet parsing, AI extraction, validation, every API endpoint, security and the evaluation metrics themselves.\n\nFailure scenarios are tested on purpose: AI outages and provider fallback, worker crashes, stuck jobs, and corrupted, empty and truncated files."
+    },
+    {
+      "title": "Evaluation System with an Independent LLM Judge",
+      "description": "Built a separate evaluation backend (with its own web interface) that runs the **real pipeline**, not mocks, in isolation: its own API process and workers, test documents named `evaltest_*`, and everything deleted afterwards.\n\nIt uses a labeled dataset of **48 files** (43 invoices in 7 formats, plus broken and non-invoice files, including real invoices labeled by hand) and **40 labeled chat questions**, and reports:\n- **extraction:** precision, recall, F1 per field and per format, hallucination rate, line-item and validation-status accuracy;\n- **chat:** context precision and recall, answer correctness, refusal accuracy and **faithfulness**;\n- **speed and reliability:** time per stage, throughput with 1, 2 and 4 workers, success and failure rates, and agreement between runs.\n\nOnly faithfulness uses an AI judge. The judge is a **different, stronger model** than the one answering, never sees the expected answer, and must quote the passage behind each claim; **code verifies that every quote really exists**."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. One Database for Data, Queue and Vectors",
+      "paragraphs": [
+        "PostgreSQL holds the documents, the extracted data, the job queue, the chat history, the answer cache and the vector index (pgvector), instead of adding Redis, a separate queue and a vector database."
+      ],
+      "why": "The queue, the data and the search index can never get out of sync, there are fewer services to run and fail, and `SKIP LOCKED` gives a reliable multi-worker queue for free. The scaling test showed the queue was not the bottleneck (1.95× with 2 workers, 3.57× with 4)."
+    },
+    {
+      "title": "2. Never Invent a Value",
+      "paragraphs": [
+        "The LLM must return evidence for each field, and code drops any value that cannot be found in the document. Missing values are left empty and flagged, never calculated."
+      ],
+      "why": "In financial documents a plausible but invented number is the most dangerous error. A visible \"missing\" is safe; a silent guess is not. Result: 0% hallucination across all 9 fields in both evaluation runs."
+    },
+    {
+      "title": "3. AI for Reading, Code for Checking",
+      "paragraphs": [
+        "The LLM extracts; deterministic code validates sums, totals, dates, currency and duplicates, and decides PASSED, NEEDS REVIEW or FAILED."
+      ],
+      "why": "Validation must be exact, repeatable and explainable to a reviewer. Every rule produces a readable reason and is covered by tests."
+    },
+    {
+      "title": "4. Route OCR by Measurement, Not Assumption",
+      "paragraphs": [
+        "Instead of picking one OCR engine, I benchmarked PaddleOCR, Indra and EasyOCR on English and Bangla documents and built routing from the results: PaddleOCR for English, Indra as the fast fallback, and an Indra + EasyOCR hybrid for pages detected as Bangla."
+      ],
+      "why": "No single engine was best everywhere. The hybrid lifted Bangla character accuracy from 18% (PaddleOCR) to 97.5% and recovered every key value on a hard phone photo."
+    },
+    {
+      "title": "5. Two LLM Providers",
+      "paragraphs": [
+        "Gemini is the main model; Groq takes over automatically on failure or rate limits, with a 60-second cooldown before Gemini is tried again."
+      ],
+      "why": "A free-tier or single-provider setup will hit rate limits. With the fallback, answers stayed 100% correct and grounded when Gemini was limited; the only visible difference was speed (median 4.13 s vs 5.58 s)."
+    },
+    {
+      "title": "6. Hybrid Search with Reciprocal Rank Fusion",
+      "paragraphs": [
+        "Keyword search finds exact invoice numbers and names; semantic search finds the same meaning in different words. Hybrid mode merges both rankings with RRF."
+      ],
+      "why": "Invoices mix exact identifiers with free text. Either method alone misses one kind of question; together they reached 100% context recall in the chat evaluation."
+    },
+    {
+      "title": "7. 768-Dimension Embeddings",
+      "paragraphs": [
+        "Gemini embeddings are stored at 768 dimensions instead of the model's full size, with an HNSW index."
+      ],
+      "why": "The model supports smaller vectors with little quality loss, so storage is smaller and search is faster while retrieval quality stayed at 100% context recall."
+    },
+    {
+      "title": "8. A Cache That Cannot Serve Stale or Wrong Answers",
+      "paragraphs": [
+        "Similar questions reuse a cached answer only if they name the same invoices and numbers and an LLM check confirms the same meaning, and only while no document has been processed or corrected since."
+      ],
+      "why": "Repeat questions are answered instantly, but a correction is never hidden behind an old answer, and \"total of invoice A\" can never return the answer for invoice B."
+    },
+    {
+      "title": "9. An Evaluation That Grades Honestly",
+      "paragraphs": [
+        "The evaluation runs the real system end to end, scores everything it can with code, and uses an AI judge only for faithfulness. The judge is a different model from the one answering, and its quotes are verified by code."
+      ],
+      "why": "A system should not grade its own work, and an LLM judge can itself hallucinate. Code-verified quotes make the faithfulness score trustworthy, and saved runs make results comparable over time."
+    }
+  ],
+  "results": {
+    "intro": "Every number below comes from the system's own evaluation reports, produced by running the real pipeline on 48 labeled files (43 invoices in 7 formats, plus broken and non-invoice files) uploaded in one request, with 4 worker processes and 40 labeled chat questions. Two full runs with the same dataset and settings are shown.",
+    "groups": [
+      {
+        "title": "Evaluation at a glance",
+        "tables": [
+          {
+            "headers": [
+              "Metric",
+              "Latest run",
+              "Earlier run"
+            ],
+            "rows": [
+              [
+                "**Extraction accuracy** (all scored fields)",
+                "**100.0%** (385/385)",
+                "**100.0%** (385/385)"
+              ],
+              [
+                "Documents with every field correct",
+                "100.0% (43/43)",
+                "100.0% (43/43)"
+              ],
+              [
+                "**Precision / recall / F1**",
+                "**100.0% / 100.0% / 100.0%**",
+                "100.0% / 100.0% / 100.0%"
+              ],
+              [
+                "**Hallucination rate** (invented values)",
+                "**0.0%**",
+                "0.0%"
+              ],
+              [
+                "Line items fully correct",
+                "95.7% (179/187)",
+                "97.9% (183/187)"
+              ],
+              [
+                "Validation status correct",
+                "92.9% (see below)",
+                "100.0%"
+              ],
+              [
+                "**Document success rate** (accepted files)",
+                "**97.8%** (44/45)",
+                "97.8% (44/45)"
+              ],
+              [
+                "Failure rate (the blank page, expected to fail)",
+                "2.2% (1/45)",
+                "2.2% (1/45)"
+              ],
+              [
+                "Outcome as expected (incl. broken files)",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Processing time per document (median / p95)",
+                "20.85 s / 35.06 s",
+                "17.37 s / 28.39 s"
+              ],
+              [
+                "Throughput with 4 workers",
+                "8.92 docs/min",
+                "11.75 docs/min"
+              ],
+              [
+                "**Chat: context precision / recall**",
+                "96.5% / 100.0%",
+                "100.0% / 100.0%"
+              ],
+              [
+                "**Chat: faithfulness**",
+                "**100.0%** (0 unsupported claims of 76)",
+                "100.0% (0 of 68)"
+              ],
+              [
+                "**Chat: answer correctness**",
+                "**100.0%** (40/40)",
+                "100.0% (40/40)"
+              ],
+              [
+                "Chat: refusal accuracy",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Chat answer time (median / p95)",
+                "6.04 s / 17.22 s",
+                "4.24 s / 8.90 s"
+              ],
+              [
+                "Answers given by the backup model (Groq)",
+                "0 of 40",
+                "11 of 40"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "How each metric is measured",
+        "intro": "Everything is scored by code against the labeled values, except faithfulness, which uses an independent AI judge whose quotes are checked by code.",
+        "tables": [
+          {
+            "headers": [
+              "Metric",
+              "What it tells you",
+              "How it's calculated"
+            ],
+            "rows": [
+              [
+                "Precision",
+                "When the system fills in a value, how often it is right",
+                "TP ÷ (TP + FP); a wrong or invented value counts as FP"
+              ],
+              [
+                "Recall",
+                "Of the values printed on the document, how many were found correctly",
+                "TP ÷ (TP + FN); a missed or wrong value counts as FN"
+              ],
+              [
+                "Hallucination rate",
+                "How often a value is invented that is not on the document",
+                "fields filled in but absent ÷ fields absent from the document"
+              ],
+              [
+                "Line items fully correct",
+                "Whether each invoice line is right in every column",
+                "matched by description (≥ 85% similar); quantity, unit price and amount must all match"
+              ],
+              [
+                "Context precision",
+                "Whether search returns passages from the right document, ranked first",
+                "rank-weighted average precision over retrieved passages"
+              ],
+              [
+                "Context recall",
+                "Whether search returns every fact the answer needs",
+                "needed facts found in the passages ÷ needed facts"
+              ],
+              [
+                "Faithfulness",
+                "Whether every claim in an answer is supported by its sources",
+                "supported claims ÷ all claims, judged by a separate LLM with code-verified quotes"
+              ],
+              [
+                "Refusal accuracy",
+                "For answers not in the documents, whether it says \"not found\"",
+                "correct refusals ÷ such questions"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Extraction by file format",
+        "intro": "All 9 fields (invoice number, date, supplier, customer, currency, subtotal, tax, tax rate, total) were 100% correct in both runs, with 0% hallucination for every field.",
+        "tables": [
+          {
+            "title": "Field accuracy and median time per document",
+            "headers": [
+              "Format",
+              "Field accuracy (both runs)",
+              "Median time, latest",
+              "Median time, earlier"
+            ],
+            "rows": [
+              [
+                "CSV",
+                "100.0% (27/27)",
+                "23.16 s",
+                "16.94 s"
+              ],
+              [
+                "JPG (scans, photos)",
+                "100.0% (90/90)",
+                "18.85 s",
+                "17.53 s"
+              ],
+              [
+                "PDF (text layer and scanned)",
+                "100.0% (99/99)",
+                "20.08 s",
+                "15.82 s"
+              ],
+              [
+                "PNG",
+                "100.0% (98/98)",
+                "21.12 s",
+                "17.88 s"
+              ],
+              [
+                "TIFF",
+                "100.0% (18/18)",
+                "25.81 s",
+                "17.13 s"
+              ],
+              [
+                "TXT",
+                "100.0% (8/8)",
+                "20.18 s",
+                "14.91 s"
+              ],
+              [
+                "XLSX",
+                "100.0% (45/45)",
+                "18.20 s",
+                "18.22 s"
+              ]
+            ]
+          }
+        ],
+        "notes": [
+          "**Line items:** description, unit price and amount were 100% correct. The only errors are in **quantity** (97.8% in the latest run).",
+          "The 8 imperfect lines in the latest run came from 4 files: two heavily degraded scans, one light scan, and a real invoice whose placeholder line descriptions are cut off."
+        ]
+      },
+      {
+        "title": "Chat (RAG) quality by question type",
+        "tables": [
+          {
+            "title": "Latest run, 40 labeled questions",
+            "headers": [
+              "Question type",
+              "Questions",
+              "Context precision",
+              "Context recall",
+              "Faithfulness",
+              "Correct"
+            ],
+            "rows": [
+              [
+                "Invoice total",
+                "10",
+                "100.0%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Supplier",
+                "6",
+                "91.7%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Customer",
+                "5",
+                "100.0%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Line item",
+                "5",
+                "100.0%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Tax",
+                "4",
+                "86.1%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Why did it fail",
+                "4",
+                "93.9%",
+                "100.0%",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Tax not printed on the invoice",
+                "3",
+                "100.0%",
+                "–",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Answer not in any document",
+                "3",
+                "–",
+                "–",
+                "100.0%",
+                "100.0%"
+              ]
+            ],
+            "note": "“–”: not applicable (no fact to retrieve). The \"not in any document\" questions test that the chat says \"not found\" instead of guessing."
+          }
+        ]
+      },
+      {
+        "title": "Speed: time per processing stage",
+        "intro": "OCR and the AI call dominate. Validation, which is plain code, takes about half a second.",
+        "charts": [
+          {
+            "title": "Median time per stage (seconds)",
+            "unit": " s",
+            "decimals": 2,
+            "max": 24,
+            "showDelta": false,
+            "series": [
+              {
+                "name": "Latest run",
+                "color": "#4f46e5"
+              },
+              {
+                "name": "Earlier run",
+                "color": "#0891b2"
+              }
+            ],
+            "rows": [
+              {
+                "label": "Reading / OCR",
+                "values": [
+                  3.77,
+                  3.58
+                ]
+              },
+              {
+                "label": "AI extraction",
+                "values": [
+                  5.39,
+                  2.05
+                ]
+              },
+              {
+                "label": "Validation",
+                "values": [
+                  0.51,
+                  0.51
+                ]
+              },
+              {
+                "label": "Storage",
+                "values": [
+                  1.62,
+                  1.58
+                ]
+              },
+              {
+                "label": "Indexing",
+                "values": [
+                  3.42,
+                  3.42
+                ]
+              },
+              {
+                "label": "Whole pipeline",
+                "values": [
+                  20.85,
+                  17.37
+                ]
+              }
+            ],
+            "note": "The only stage that changed between runs is AI extraction, which is time spent waiting for Gemini's API."
+          }
+        ],
+        "tables": [
+          {
+            "headers": [
+              "Stage",
+              "Latest: median / p95",
+              "Earlier: median / p95"
+            ],
+            "rows": [
+              [
+                "Ingestion (reading and OCR)",
+                "3.77 s / 13.32 s",
+                "3.58 s / 14.00 s"
+              ],
+              [
+                "Extraction (Gemini)",
+                "5.39 s / 16.17 s",
+                "2.05 s / 2.83 s"
+              ],
+              [
+                "Validation",
+                "0.51 s / 0.76 s",
+                "0.51 s / 0.77 s"
+              ],
+              [
+                "Storage",
+                "1.62 s / 1.97 s",
+                "1.58 s / 2.09 s"
+              ],
+              [
+                "Indexing (embeddings)",
+                "3.42 s / 4.35 s",
+                "3.42 s / 5.67 s"
+              ],
+              [
+                "**Whole pipeline, one document**",
+                "**20.85 s / 35.06 s**",
+                "**17.37 s / 28.39 s**"
+              ],
+              [
+                "Upload to done, incl. queue wait (45-file batch)",
+                "120.41 s / 202.17 s",
+                "88.44 s / 148.19 s"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Scaling with more workers",
+        "intro": "The same 47 accepted documents were processed three times, with 1, 2 and 4 worker processes.",
+        "charts": [
+          {
+            "title": "Throughput by number of workers",
+            "unit": " docs/min",
+            "decimals": 2,
+            "max": 16,
+            "series": [
+              {
+                "name": "Documents per minute",
+                "color": "#4f46e5"
+              }
+            ],
+            "rows": [
+              {
+                "label": "1 worker",
+                "values": [
+                  3.35
+                ]
+              },
+              {
+                "label": "2 workers",
+                "values": [
+                  6.54
+                ]
+              },
+              {
+                "label": "4 workers",
+                "values": [
+                  11.97
+                ]
+              }
+            ],
+            "note": "1.95× faster with 2 workers and 3.57× with 4: the PostgreSQL job queue is not the bottleneck."
+          }
+        ],
+        "tables": [
+          {
+            "headers": [
+              "Workers",
+              "Processing span",
+              "Docs / min",
+              "Median latency",
+              "p95 latency",
+              "Field accuracy",
+              "Agreement with round 1"
+            ],
+            "rows": [
+              [
+                "1",
+                "841.5 s",
+                "**3.35**",
+                "419.06 s",
+                "735.72 s",
+                "100.0%",
+                "–"
+              ],
+              [
+                "2",
+                "431.2 s",
+                "**6.54**",
+                "199.98 s",
+                "345.62 s",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "4",
+                "235.5 s",
+                "**11.97**",
+                "92.26 s",
+                "153.81 s",
+                "100.0%",
+                "100.0%"
+              ]
+            ],
+            "highlight": 2,
+            "note": "Parallel processing did not change accuracy: every round extracted 100% of the fields correctly and agreed 100% with round 1. Measured in a separate run on the same dataset."
+          }
+        ]
+      },
+      {
+        "title": "OCR engine benchmark",
+        "intro": "Why the system routes pages between three OCR engines instead of using one.",
+        "charts": [
+          {
+            "title": "Bangla character accuracy on a hard phone photo",
+            "unit": "%",
+            "decimals": 1,
+            "max": 100,
+            "series": [
+              {
+                "name": "Character accuracy",
+                "color": "#0891b2"
+              }
+            ],
+            "rows": [
+              {
+                "label": "PaddleOCR",
+                "values": [
+                  18.0
+                ]
+              },
+              {
+                "label": "Indra",
+                "values": [
+                  94.0
+                ]
+              },
+              {
+                "label": "EasyOCR",
+                "values": [
+                  94.8
+                ]
+              },
+              {
+                "label": "Hybrid (used)",
+                "values": [
+                  97.5
+                ]
+              }
+            ],
+            "note": "A photo taken at an angle, with uneven light, shadow, noise and blur. The Indra + EasyOCR hybrid is used for every page detected as Bangla."
+          }
+        ],
+        "tables": [
+          {
+            "title": "English & Latin-script invoices (27 files, 414 values)",
+            "headers": [
+              "",
+              "PaddleOCR (main)",
+              "Indra (fallback)"
+            ],
+            "rows": [
+              [
+                "Text accuracy",
+                "**99.0%** (410/414)",
+                "98.8% (409/414)"
+              ],
+              [
+                "Time per file (median)",
+                "1.28 s",
+                "**0.16 s**"
+              ],
+              [
+                "Clean images (10 files)",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Light scans (8 files)",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Heavy scans (3 files)",
+                "100.0%",
+                "100.0%"
+              ],
+              [
+                "Scanned PDFs (4 files)",
+                "**100.0%**",
+                "97.9%"
+              ],
+              [
+                "Real invoices (2 files)",
+                "87.5%",
+                "87.5%"
+              ]
+            ],
+            "note": "Both engines missed the same 4 values on one real invoice with cut-off placeholder text."
+          },
+          {
+            "title": "Bangla invoice photo",
+            "headers": [
+              "Engine",
+              "Time",
+              "Key values (of 11)",
+              "Checks passed (of 11)"
+            ],
+            "rows": [
+              [
+                "PaddleOCR",
+                "1.10 s",
+                "0",
+                "0"
+              ],
+              [
+                "Indra",
+                "0.22 s",
+                "8",
+                "7"
+              ],
+              [
+                "EasyOCR",
+                "9.23 s",
+                "8",
+                "9"
+              ],
+              [
+                "**Hybrid (used)**",
+                "4.36 s",
+                "**11**",
+                "**10**"
+              ]
+            ],
+            "highlight": 3,
+            "note": "Hybrid = Indra + EasyOCR. PaddleOCR's output was unusable for Bangla. The one missed check is currency, which this invoice does not print, so no engine can pass it."
+          }
+        ]
+      },
+      {
+        "title": "Main model vs backup model",
+        "intro": "In the earlier run Gemini was rate-limited, so Groq answered 11 of the 40 chat questions automatically.",
+        "tables": [
+          {
+            "headers": [
+              "",
+              "Gemini 3.5 Flash-Lite (main)",
+              "Groq gpt-oss-20b (backup)"
+            ],
+            "rows": [
+              [
+                "Questions answered",
+                "29",
+                "11"
+              ],
+              [
+                "Answer correctness",
+                "**100%** (29/29)",
+                "**100%** (11/11)"
+              ],
+              [
+                "Faithfulness",
+                "**100%** (53/53 claims)",
+                "**100%** (15/15 claims)"
+              ],
+              [
+                "Errors",
+                "0",
+                "0"
+              ],
+              [
+                "Answer time, median",
+                "**4.13 s**",
+                "5.58 s"
+              ],
+              [
+                "Answer time, slowest",
+                "**5.36 s**",
+                "12.20 s"
+              ]
+            ],
+            "note": "The fallback kept answers fully correct and grounded; the only visible difference was speed. Gemini stays the main model and Groq is the safety net."
+          }
+        ]
+      },
+      {
+        "title": "Success, failure and why the two runs differ",
+        "notes": [
+          "**48 files uploaded, 3 rejected at upload as expected:** a corrupted JPG, an empty PNG and an unreadable PDF. Of the 45 accepted, **44 were processed and 1 failed**: a blank page with nothing to extract, which is expected to fail and failed cleanly after 3 attempts. A truncated PDF was still processed. Every file ended exactly as expected (100%).",
+          "**Validation status 92.9% vs 100%:** before the latest run, three demo files that are byte-for-byte copies of dataset invoices were already in the database, so the **duplicate-invoice check correctly marked the test copies as FAILED**. Their fields and line items were all correct; it was a test setup issue, not an error.",
+          "**Context precision 96.5% vs 100%:** the same demo copies. Search also returned passages from the identical demo file, which counts as \"wrong document\" because the file name differs.",
+          "**Speed 20.85 s vs 17.37 s per document:** only the extraction stage slowed down (median 2.05 s → 5.39 s), which is waiting time on Gemini's API. The local stages took the same time."
+        ]
+      }
+    ]
+  },
+  "gallery": [
+    {
+      "src": "/static/projects/doc-intelligence/documents-upload.webp",
+      "title": "Bulk upload with live processing",
+      "caption": "Eight files uploaded at once: a digital PDF, a phone photo, Excel, CSV, a Bangla photo, an image and a corrupted file. The corrupted JPG is rejected at upload with a clear reason (\"The content is not a .jpg file\"); the rest are queued and processed in parallel by the workers, with live counters and each document's validation result."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/invoice-evidence.webp",
+      "title": "Extracted fields with evidence and status",
+      "caption": "The original invoice next to the extracted data. Each field shows the text it came from and its status. The tax amount is not printed, so it is marked missing and not calculated; the supplier is only inferred from payment details, so it is uncertain. Validation catches that the line items add up to 600 while the subtotal is 400."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/bangla-photo.webp",
+      "title": "Bangla invoice photo routed to the hybrid OCR",
+      "caption": "A Bangla invoice photographed at an angle is detected as Bangla script and read by the Indra + EasyOCR hybrid. Invoice number, date, customer, subtotal, tax and total are extracted from Bangla text and digits, and validation flags the remaining inconsistencies for review."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/manual-correction.webp",
+      "title": "Manual correction and confirmation",
+      "caption": "A reviewer edits values and line items, or ticks \"correct as is\" to confirm an uncertain field. On save the invoice is validated again, the change is written to the audit trail with who and why, and the document is re-indexed so search and chat use the new values."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/hybrid-search.webp",
+      "title": "Hybrid search, in Bangla too",
+      "caption": "Hybrid mode combines keyword and semantic search with reciprocal rank fusion. A Bangla query finds the Bangla invoice first (matched by both methods), and every result shows its source file, page, passage type, validation status and match score."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/chat-sources.webp",
+      "title": "Chat answers with citations",
+      "caption": "A question across several invoices. The answer cites its passages, shows the validation status of each source document with shortcuts to its errors or to correct it, and records the time taken and the model that answered."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/chat-followups.webp",
+      "title": "Follow-up questions and the \\error command",
+      "caption": "Conversation memory lets the follow-up \"who is the customer and amount of tax?\" work without naming the invoice again. The \\error command explains in plain language why a document failed validation, with a link to correct it."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/eval-overview.webp",
+      "title": "Evaluation dashboard: overview",
+      "caption": "The evaluation interface after a full run: extraction precision, recall, F1 and hallucination rate, processing success and timing, and chat metrics, each compared with the previous run, plus a summary of what needs attention."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/eval-chat.webp",
+      "title": "Evaluation dashboard: chat (RAG) quality",
+      "caption": "Chat scores across the 40 labeled questions and a breakdown by question type. Each question can be opened to see the answer, the retrieved passages and the judge's verdict for every claim."
+    },
+    {
+      "src": "/static/projects/doc-intelligence/eval-performance.webp",
+      "title": "Evaluation dashboard: performance",
+      "caption": "Median and 95th-percentile time per stage, throughput under bulk upload, processing time by format, and the broken files that were expected to fail or be rejected, each with its reason."
+    }
+  ],
+  "training_config": [
+    [
+      "Main LLM",
+      "Gemini gemini-3.5-flash-lite (JSON mode)"
+    ],
+    [
+      "Backup LLM",
+      "Groq openai/gpt-oss-20b, 60 s cooldown on Gemini"
+    ],
+    [
+      "Embeddings",
+      "gemini-embedding-2 · 768 dims · HNSW (cosine)"
+    ],
+    [
+      "OCR",
+      "PaddleOCR PP-OCRv5 · Indra fallback · Indra + EasyOCR for Bangla"
+    ],
+    [
+      "Bangla routing",
+      "Pages with ≥ 30% Bangla script"
+    ],
+    [
+      "Evaluation judge",
+      "gemini-3-flash-preview → gemini-3.5-flash → Groq gpt-oss-120b"
+    ],
+    [
+      "Job queue",
+      "PostgreSQL · FOR UPDATE SKIP LOCKED · heartbeat"
+    ],
+    [
+      "Retries",
+      "Up to 3 attempts with growing delay"
+    ],
+    [
+      "Search",
+      "Full-text (GIN) + pgvector, merged with RRF"
+    ],
+    [
+      "Database",
+      "PostgreSQL (Render) · 13 tables · pgvector · pg_trgm"
+    ],
+    [
+      "Fields extracted",
+      "9 invoice fields + line items, with evidence"
+    ],
+    [
+      "Validation results",
+      "PASSED · NEEDS REVIEW · FAILED"
+    ],
+    [
+      "Formats",
+      "PDF · JPG · PNG · TIFF · BMP · WEBP · XLSX · XLS · CSV · DOCX · PPTX · HTML · TXT"
+    ],
+    [
+      "Deployment",
+      "Local or Docker · Swagger / ReDoc API docs"
+    ]
+  ],
+  "stack": [
+    {
+      "group": "AI & OCR",
+      "items": [
+        "Gemini",
+        "Groq",
+        "Gemini Embeddings",
+        "PaddleOCR",
+        "EasyOCR",
+        "Indra OCR",
+        "OpenCV"
+      ]
+    },
+    {
+      "group": "Backend",
+      "items": [
+        "Python 3.11",
+        "FastAPI",
+        "Worker processes",
+        "PyMuPDF",
+        "pandas",
+        "Pydantic"
+      ]
+    },
+    {
+      "group": "Data & Search",
+      "items": [
+        "PostgreSQL",
+        "pgvector (HNSW)",
+        "Full-text search (GIN)",
+        "pg_trgm",
+        "Reciprocal Rank Fusion"
+      ]
+    },
+    {
+      "group": "Frontend",
+      "items": [
+        "React",
+        "TypeScript",
+        "Vite",
+        "TanStack Query",
+        "Tailwind CSS"
+      ]
+    },
+    {
+      "group": "Quality & Ops",
+      "items": [
+        "pytest",
+        "LLM-as-a-judge",
+        "Docker",
+        "Render",
+        "Swagger / OpenAPI"
+      ]
+    }
+  ]
+}

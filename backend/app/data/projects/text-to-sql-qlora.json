@@ -1,0 +1,417 @@
+{
+  "slug": "text-to-sql-qlora",
+  "order": 5,
+  "title": "Fine-Tuning Llama 3.1 8B with QLoRA for Text-to-SQL",
+  "subtitle": "Teaching an open 8B model to turn plain-English questions into correct SQL, and proving it with an automatic execution-based evaluation harness",
+  "category": "LLM Fine-Tuning · Evaluation",
+  "date": "Aug 2026",
+  "cover": "/static/projects/text-to-sql-qlora/cover.webp",
+  "summary": "Fine-tuned Llama 3.1 8B with QLoRA on the Spider benchmark, raising execution accuracy from 67.89% to 73.89% on the full 1,034-example held-out test set, measured by running every generated query against real SQLite databases.",
+  "tags": [
+    "Llama 3.1 8B",
+    "QLoRA",
+    "PEFT",
+    "Transformers",
+    "vLLM",
+    "Spider",
+    "Modal",
+    "MLflow",
+    "SQLite"
+  ],
+  "metrics": [
+    {
+      "value": "67.9% → 73.9%",
+      "label": "Execution accuracy (1,034 test questions)"
+    },
+    {
+      "value": "+12.5 pts",
+      "label": "Gain on set operations (UNION/INTERSECT/EXCEPT)"
+    },
+    {
+      "value": "+12.0 pts",
+      "label": "Gain on nested subqueries"
+    },
+    {
+      "value": "≈ $1.40",
+      "label": "GPU cost of the training run (~2h20m)"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/ZilanAlvi/Fine-Tuning-Llama_3.1_8B_with_QLoRA_for_Text-to-SQL",
+      "type": "github"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "How I Built It",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts",
+    "config": "Training configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Independent AI/ML Engineering Project"
+    },
+    {
+      "label": "Role",
+      "value": "End-to-end development: data pipeline, baselines, QLoRA training, evaluation harness, error analysis"
+    },
+    {
+      "label": "Timeline",
+      "value": "August 2026"
+    },
+    {
+      "label": "Base Model",
+      "value": "Meta Llama 3.1 8B Instruct"
+    },
+    {
+      "label": "Fine-Tuning",
+      "value": "QLoRA (4-bit NF4, rank 16) on 6,300 Spider examples"
+    },
+    {
+      "label": "Compute",
+      "value": "Single A10G GPU on Modal (serverless)"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Business users want to ask databases questions in plain English, but general-purpose LLMs often write SQL that looks right and returns the wrong answer, especially for joins and nested queries.",
+    "**The Approach:** Fine-tuned Llama 3.1 8B with QLoRA on the Spider text-to-SQL benchmark, and built an automatic evaluation harness that executes every generated query against the real database and compares the results with the correct answer. No LLM-as-judge.",
+    "**The Results:** Execution accuracy improved from **67.89% to 73.89%** on the identical 1,034-question held-out test set (+6.0 points), with the largest gains on the hardest SQL: **+12.5 points on set operations** and **+12.0 points on subqueries**. The training run cost about $1.40."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "Text-to-SQL lets non-technical users query a database by asking a question such as 'How many singers are older than 30?'. The model has to understand the question, read the database schema, pick the right tables and columns, and write valid SQL.",
+      "Open models are capable but unreliable at this, particularly for multi-table joins, nested subqueries and set operations. Many projects also measure success loosely, by checking whether the SQL 'looks right' or asking another LLM to grade it. Neither tells you whether the query actually returns the correct data."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Fine-tune an open 8B model on a single affordable GPU so that it writes more correct SQL, and prove the improvement with a strict, reproducible measurement on data the model never saw during training."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "The end-to-end pipeline: data preparation, baselines, QLoRA training, and the evaluation harness that scores everything the same way.",
+    "mermaid": "flowchart LR\n    A[(Spider dataset<br/>questions + SQL)] --> B[Data prep<br/>chat template + schema + PK/FK]\n    B --> C[JSONL splits<br/>train 6,300 · val 700 · test 1,034]\n    C --> D[Baselines<br/>zero-shot + few-shot · vLLM]\n    C --> E[QLoRA training<br/>4-bit NF4 · rank 16 · completion-only]\n    E --> F[Checkpoints<br/>every 500 steps]\n    D --> G{Evaluation harness<br/>execute SQL on SQLite<br/>compare result sets}\n    F --> G\n    G --> H[Checkpoint selection<br/>by validation accuracy]\n    G --> I[Results<br/>ledger · MLflow · error analysis]\n\n    classDef data fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef train fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef evalc fill:#059669,stroke:#065F46,color:#fff\n    classDef out fill:#0D9488,stroke:#0F766E,color:#fff\n    class A,B,C data\n    class D,E,F train\n    class G,H evalc\n    class I out"
+  },
+  "pipeline": [
+    {
+      "title": "Data Preparation with Strict Splits",
+      "description": "Prepared the Spider benchmark (around 10,000 question/SQL pairs across 166+ databases). Each example was formatted with the Llama chat template and included the target database's **schema, primary keys and foreign keys**, so the model knows which tables exist and how they connect.\n\nSplit the data into **6,300 training / 700 validation / 1,034 test** examples. Spider's official development set became the test set and was used **only once**, for the final number."
+    },
+    {
+      "title": "Execution-Based Evaluation Harness",
+      "description": "Built the measurement before training anything. For every question, the harness:\n1. runs the model's SQL **and** the correct SQL against the real SQLite database,\n2. compares the two result sets (ignoring row order) to compute **execution accuracy**,\n3. also reports a stricter **exact-match** score on normalised SQL, and\n4. breaks results down by SQL feature: aggregation, join, subquery and set operation.\n\nRunning it with the correct answers in place of model output scores 100%, which confirmed that the harness itself was working."
+    },
+    {
+      "title": "Baselines First",
+      "description": "Measured the untouched Llama 3.1 8B Instruct model using vLLM with greedy decoding:\n- **Zero-shot:** 67.89% execution accuracy on the full test set.\n- **Few-shot (2 examples):** on a 200-question sample, exact match rose from 29.0% to 34.5%, but execution accuracy did not improve (60.5% → 60.0%). The examples changed the *style* of the SQL, not its *correctness*.\n\nThis showed that prompting alone was not enough, and gave a fair baseline for fine-tuning to beat."
+    },
+    {
+      "title": "QLoRA Fine-Tuning",
+      "description": "Fine-tuned the model with QLoRA: the base weights are loaded in **4-bit NF4** with double quantisation, and small LoRA adapters (rank 16, alpha 32) are trained on the attention projections (`q/k/v/o_proj`). Only about **0.17% of the parameters** are trained, so an 8B model fits on a single 24 GB A10G.\n\nUsed **completion-only supervision**: the loss is computed only on the SQL answer, not on the prompt or schema. Trained for 2 epochs (1,576 steps, effective batch size 8, learning rate 2e-4 with a cosine schedule)."
+    },
+    {
+      "title": "Serverless GPU Training on Modal",
+      "description": "Ran baselines, training and evaluation as Modal functions on an A10G GPU, which start on demand and shut down automatically, so no idle GPU costs build up. The training run took about **2 hours 20 minutes and cost about $1.40**; the whole pipeline (baselines, training and evaluations) cost roughly $5."
+    },
+    {
+      "title": "Experiment Tracking",
+      "description": "Recorded every baseline, training run and evaluation in an experiment ledger (Markdown plus JSON records in the repository) and in **MLflow**, so every number on this page can be traced to a specific run, dataset split and configuration."
+    },
+    {
+      "title": "Final Evaluation & Error Analysis",
+      "description": "Evaluated the fine-tuned checkpoint on the full 1,034-question test set with the same harness and decoding settings as the baseline: **73.89% execution accuracy (+6.0 points)**.\n\nThen analysed the 270 remaining failures: 83% executed but returned the wrong result, 16% were syntax or execution errors, and about 1% were problems in the reference SQL itself. Most remaining errors involve joins and aggregations, which points to the next improvements."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Execution Accuracy Instead of LLM-as-Judge",
+      "paragraphs": [
+        "The harness runs both queries on the real database and compares the results. Exact match is kept as a stricter secondary metric."
+      ],
+      "why": "It is the benchmark standard, fully reproducible, and free from judge bias. Two different SQL queries can be equally correct, and execution accuracy credits both."
+    },
+    {
+      "title": "2. Test Set Touched Once",
+      "paragraphs": [
+        "Checkpoint and hyperparameter decisions use the 700-example validation split. The 1,034-example test set was only used for final reporting, and Spider's official dev split was kept as the test set."
+      ],
+      "why": "This is the only way to report an accuracy number that can be trusted, and it keeps results comparable to published Spider numbers."
+    },
+    {
+      "title": "3. QLoRA on an 8B Model",
+      "paragraphs": [
+        "Full fine-tuning of an 8B model needs about 60 GB of GPU memory. QLoRA trains only 0.17% of the parameters on a 24 GB GPU. The same code scales to a 70B model by changing the GPU type."
+      ],
+      "why": "It gives most of the benefit of fine-tuning at a fraction of the cost, and the method, not the model size, is what the result demonstrates."
+    },
+    {
+      "title": "4. Supervise Only the SQL",
+      "paragraphs": [
+        "The training loss covers only the SQL answer. The prompt, instructions and schema are masked out."
+      ],
+      "why": "The model learns to write SQL rather than to reproduce prompts and schemas, which makes training more efficient."
+    },
+    {
+      "title": "5. Baselines Before Training",
+      "paragraphs": [
+        "I measured zero-shot and few-shot performance with the exact same harness before training."
+      ],
+      "why": "Without a fair baseline, 'fine-tuning helped' means nothing. The few-shot result also showed that prompting changes SQL style but not correctness."
+    },
+    {
+      "title": "6. One Clean Result Over Many Half-Finished Ones",
+      "paragraphs": [
+        "A rank-32 variant was started but deliberately left out of the write-up. The reported claim rests on one fully evaluated run."
+      ],
+      "why": "A single, well-measured and explainable improvement is more convincing than several unanalysed data points."
+    }
+  ],
+  "results": {
+    "title": "Overall and per-feature accuracy",
+    "intro": "Execution accuracy on the identical 1,034-question held-out test set, before and after fine-tuning. Higher is better.",
+    "chart": {
+      "title": "Execution accuracy: zero-shot vs fine-tuned",
+      "unit": "%",
+      "max": 100,
+      "series": [
+        {
+          "name": "Zero-shot baseline",
+          "color": "#0891b2"
+        },
+        {
+          "name": "QLoRA fine-tuned",
+          "color": "#4f46e5"
+        }
+      ],
+      "rows": [
+        {
+          "label": "Overall",
+          "values": [
+            67.89,
+            73.89
+          ]
+        },
+        {
+          "label": "Aggregation",
+          "values": [
+            69.4,
+            74.8
+          ]
+        },
+        {
+          "label": "Join",
+          "values": [
+            59.1,
+            62.3
+          ]
+        },
+        {
+          "label": "Subquery",
+          "values": [
+            43.4,
+            55.4
+          ]
+        },
+        {
+          "label": "Set operation",
+          "values": [
+            43.8,
+            56.3
+          ]
+        }
+      ],
+      "note": "Full test set, n = 1,034. A question can belong to more than one feature group."
+    },
+    "headers": [
+      "Feature",
+      "Zero-shot",
+      "Fine-tuned",
+      "Change"
+    ],
+    "rows": [
+      [
+        "Overall execution accuracy",
+        "67.89%",
+        "73.89%",
+        "+6.0 pts"
+      ],
+      [
+        "Aggregation",
+        "69.4%",
+        "74.8%",
+        "+5.4 pts"
+      ],
+      [
+        "Join",
+        "59.1%",
+        "62.3%",
+        "+3.2 pts"
+      ],
+      [
+        "Subquery",
+        "43.4%",
+        "55.4%",
+        "+12.0 pts"
+      ],
+      [
+        "Set operation",
+        "43.8%",
+        "56.3%",
+        "+12.5 pts"
+      ]
+    ],
+    "tables": [
+      {
+        "title": "Where the remaining errors come from",
+        "headers": [
+          "Failure type (270 of 1,034)",
+          "Share"
+        ],
+        "rows": [
+          [
+            "Query ran but returned the wrong result",
+            "83%"
+          ],
+          [
+            "Syntax or execution error",
+            "16%"
+          ],
+          [
+            "Error in the reference SQL",
+            "~1%"
+          ]
+        ],
+        "note": "Most remaining errors involve **joins and aggregations**."
+      }
+    ],
+    "notes": [
+      "Few-shot prompting (2 examples, 200-question sample) improved exact match from 29.0% to 34.5% but not execution accuracy (60.5% → 60.0%). Fine-tuning improved correctness on the same sample from 60.5% to 68.0%.",
+      "Validation sample (n = 50): 72.0%, consistent with the test result. The reported model is the final training checkpoint, evaluated once on the test set."
+    ]
+  },
+  "training_config": [
+    [
+      "Base model",
+      "meta-llama/Llama-3.1-8B-Instruct"
+    ],
+    [
+      "Method",
+      "QLoRA: 4-bit NF4 + double quantisation"
+    ],
+    [
+      "LoRA rank / alpha",
+      "16 / 32"
+    ],
+    [
+      "Target modules",
+      "q_proj, k_proj, v_proj, o_proj"
+    ],
+    [
+      "Trainable parameters",
+      "≈ 0.17%"
+    ],
+    [
+      "Supervision",
+      "Completion-only (SQL answer)"
+    ],
+    [
+      "Epochs / steps",
+      "2 / 1,576"
+    ],
+    [
+      "Batch size",
+      "2 per device × 4 accumulation = 8"
+    ],
+    [
+      "Learning rate",
+      "2e-4, cosine schedule"
+    ],
+    [
+      "Max sequence length",
+      "2,048 tokens"
+    ],
+    [
+      "Final training loss",
+      "0.0255"
+    ],
+    [
+      "Hardware / runtime",
+      "1× A10G (24 GB) on Modal · ~2h20m · ~$1.40"
+    ],
+    [
+      "Decoding (eval)",
+      "Greedy, temperature 0, ≤ 300 tokens, vLLM"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "The serverless GPU platform's documentation no longer matched the installed SDK: several APIs used in tutorials had been removed.",
+      "solution": "Read the installed package's source instead of the docs and moved to the supported mechanisms (volumes, function-based CLI, local directories baked into the image)."
+    },
+    {
+      "challenge": "vLLM ran out of GPU memory: the model's default 131k-token context needed about 16 GB of KV cache on a 24 GB GPU.",
+      "solution": "Capped the maximum context at 8,192 tokens, far more than any Spider prompt needs, which freed enough memory for batched generation."
+    },
+    {
+      "challenge": "The completion-only data collator I planned to use had been removed from the latest version of the training library.",
+      "solution": "Wrote a small custom collator (about 20 lines) that masks everything except the SQL answer in the loss."
+    },
+    {
+      "challenge": "The first training job stopped after a single step because of how the trainer interprets its maximum-steps setting.",
+      "solution": "Traced it to the parameter's semantics and set it so that training is controlled by the number of epochs."
+    },
+    {
+      "challenge": "Training containers silently ran an old copy of the code, because the shared volume served a stale snapshot.",
+      "solution": "Baked the code into the container image and kept only data and outputs on the volume, so every run uses exactly the committed code."
+    }
+  ],
+  "learnings": [
+    "**Measure before you train:** Building the evaluation harness and baselines first made the final improvement credible and easy to explain.",
+    "**Correctness and style are different:** Few-shot prompting made SQL look more like the reference without making it more correct. Only execution accuracy revealed this.",
+    "**Fine-tuning helps most where the task is hardest:** The biggest gains were on subqueries and set operations, which suggests the model learned SQL structure, not just formatting.",
+    "**Parameter-efficient fine-tuning is affordable:** A meaningful, measured improvement on an 8B model cost about $1.40 in GPU time.",
+    "**Trust the installed code over the docs:** Fast-moving ML tooling changes quickly; reading the installed source solved several problems the documentation could not."
+  ],
+  "stack": [
+    {
+      "group": "Modelling",
+      "items": [
+        "Llama 3.1 8B Instruct",
+        "PyTorch",
+        "Hugging Face Transformers",
+        "PEFT / LoRA",
+        "bitsandbytes"
+      ]
+    },
+    {
+      "group": "Inference & Eval",
+      "items": [
+        "vLLM",
+        "SQLite",
+        "Execution accuracy",
+        "Exact match"
+      ]
+    },
+    {
+      "group": "Data",
+      "items": [
+        "Spider benchmark",
+        "Hugging Face Datasets",
+        "JSONL"
+      ]
+    },
+    {
+      "group": "Infrastructure",
+      "items": [
+        "Modal (A10G)",
+        "MLflow",
+        "uv"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,524 @@
+{
+  "slug": "agentic-rag-assistant",
+  "order": 2,
+  "title": "Enterprise Agentic AI Assistant for Intelligent Knowledge Retrieval",
+  "subtitle": "A guarded, observable agentic RAG system that answers Kubernetes and infrastructure questions from enterprise documentation, and ignores the noise",
+  "category": "Agentic AI · Retrieval-Augmented Generation",
+  "date": "Oct 2026",
+  "cover": "/static/projects/agentic-rag-assistant/cover.webp",
+  "summary": "A LangGraph agent that decides when to search, retrieves with Qdrant and FlashRank reranking, blocks unsafe or off-topic input with NeMo Guardrails, routes LLM calls through a Portkey gateway with fallback, and is measured with RAGAS.",
+  "tags": [
+    "LangGraph",
+    "FastAPI",
+    "Qdrant",
+    "Gemini Embeddings",
+    "FlashRank",
+    "NeMo Guardrails",
+    "Portkey",
+    "Groq",
+    "RAGAS",
+    "Logfire",
+    "LangSmith"
+  ],
+  "metrics": [
+    {
+      "value": "0.85",
+      "label": "Faithfulness (RAGAS)"
+    },
+    {
+      "value": "0.86",
+      "label": "Answer relevancy (RAGAS)"
+    },
+    {
+      "value": "0.78",
+      "label": "Answer correctness (RAGAS)"
+    },
+    {
+      "value": "0.77",
+      "label": "Context recall (RAGAS)"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/ZilanAlvi/Enterprise-Agentic-AI-Knowledge-Retrieval-Assistant",
+      "type": "github"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "How I Built It",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts",
+    "config": "System configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Independent AI Engineering Project"
+    },
+    {
+      "label": "Role",
+      "value": "End-to-end development: ingestion, agent design, retrieval, safety, gateway, observability and evaluation"
+    },
+    {
+      "label": "Timeline",
+      "value": "October 2026"
+    },
+    {
+      "label": "Agent Framework",
+      "value": "LangGraph (Planner → Retriever → Responder)"
+    },
+    {
+      "label": "Models",
+      "value": "Groq Llama 3.3 70B (primary) · Llama 3.1 8B (fallback, guardrails, judge)"
+    },
+    {
+      "label": "Stack",
+      "value": "FastAPI · Qdrant Cloud · Streamlit · Docker"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Engineers waste valuable time searching large documentation collections. Basic RAG systems can retrieve irrelevant information, answer off-topic questions, and become unreliable when LLM providers encounter rate limits or service disruptions.",
+    "**The Approach:** Built an agentic RAG system using LangGraph, with a routing step that determines whether a query requires document retrieval. Implemented Qdrant vector search and FlashRank cross-encoder reranking to improve retrieval relevance. Integrated NeMo Guardrails to filter unsafe and off-topic inputs, Portkey for retries and provider fallback, and Logfire and LangSmith for observability and execution tracing.",
+    "**The Results:** Achieved **0.85 faithfulness**, **0.86 answer relevancy**, **0.77 context recall**, and **0.78 answer correctness** in RAGAS evaluation. The system also rejects off-topic and jailbreak attempts before they enter the retrieval workflow."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "Technical teams rely on large, heterogeneous documentation collections containing PDFs, slide decks, Word documents, HTML pages, and plain-text files. Finding the right information across these sources can be time-consuming, especially when only a small portion of the available content is relevant to a particular question.",
+      "A basic retrieve-then-generate chatbot treats every incoming message as a retrieval request. It may search for simple greetings, pass irrelevant or weakly matched results directly to the LLM, and generate answers without adequately checking whether the retrieved context supports them. Without additional safeguards, it is also vulnerable to prompt injection and off-topic requests. Meanwhile, limited observability makes it difficult to understand why an answer was generated, and provider rate limits or service failures can interrupt the entire workflow."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Build a production-style, agentic knowledge assistant that intelligently determines when retrieval is necessary, answers technical questions using trusted documentation, rejects unsafe and off-topic requests, remains resilient to LLM provider failures, and provides measurable, traceable execution."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "How a question moves through the system: the safety gate, the LangGraph agent, retrieval, the LLM gateway, ingestion, observability and evaluation.",
+    "lanes": [
+      {
+        "label": "Query path",
+        "nodes": [
+          {
+            "title": "Streamlit UI",
+            "sub": "Chat with visible reasoning steps",
+            "kind": "ui"
+          },
+          {
+            "title": "FastAPI /query",
+            "sub": "thread_id for memory",
+            "kind": "ui"
+          },
+          {
+            "title": "NeMo Guardrails",
+            "sub": "Off-topic · jailbreak · dialog",
+            "kind": "safety"
+          },
+          {
+            "title": "Planner",
+            "sub": "Conversational or technical? Rewrites the query",
+            "kind": "agent"
+          },
+          {
+            "title": "Retriever",
+            "sub": "Qdrant top-15 → FlashRank top-5",
+            "kind": "retrieval"
+          },
+          {
+            "title": "Responder",
+            "sub": "Grounded answer + sources",
+            "kind": "agent"
+          }
+        ]
+      },
+      {
+        "label": "LLM gateway",
+        "nodes": [
+          {
+            "title": "Portkey",
+            "sub": "Retry on 429/503 · cache",
+            "kind": "llm"
+          },
+          {
+            "title": "Groq Llama 3.3 70B",
+            "sub": "Primary model",
+            "kind": "llm"
+          },
+          {
+            "title": "Groq Llama 3.1 8B",
+            "sub": "Automatic fallback",
+            "kind": "llm"
+          }
+        ]
+      },
+      {
+        "label": "Ingestion",
+        "nodes": [
+          {
+            "title": "Local loaders",
+            "sub": "PDF · HTML · DOCX · PPTX · TXT",
+            "kind": "data"
+          },
+          {
+            "title": "Paragraph chunker",
+            "sub": "≤ 1,500 characters",
+            "kind": "data"
+          },
+          {
+            "title": "Gemini embeddings",
+            "sub": "3072-dim, batched with backoff",
+            "kind": "data"
+          },
+          {
+            "title": "Qdrant Cloud",
+            "sub": "Cosine similarity",
+            "kind": "retrieval"
+          }
+        ]
+      },
+      {
+        "label": "Retrieval",
+        "nodes": [
+          {
+            "title": "Search query",
+            "sub": "Rewritten by the Planner",
+            "kind": "agent"
+          },
+          {
+            "title": "Query embedding",
+            "sub": "Gemini, 3072-dim",
+            "kind": "data"
+          },
+          {
+            "title": "Qdrant vector search",
+            "sub": "Cosine similarity · top 15",
+            "kind": "retrieval"
+          },
+          {
+            "title": "FlashRank reranker",
+            "sub": "Cross-encoder on CPU · top 5",
+            "kind": "retrieval"
+          },
+          {
+            "title": "Grounded context",
+            "sub": "Top-5 chunks → Responder",
+            "kind": "agent"
+          }
+        ]
+      },
+      {
+        "label": "Quality & monitoring",
+        "nodes": [
+          {
+            "title": "Logfire + LangSmith",
+            "sub": "Nested traces for every node",
+            "kind": "obs"
+          },
+          {
+            "title": "RAGAS evaluation",
+            "sub": "15 golden Q&A · 6 guardrail tests",
+            "kind": "obs"
+          },
+          {
+            "title": "Judge LLM",
+            "sub": "Separate API key",
+            "kind": "obs"
+          }
+        ]
+      }
+    ],
+    "mermaid": "graph LR\n\n    %% ── Interfaces ───────────────────────────────────────────────────────────\n    subgraph UI [\"🖥️  Interface Layer\"]\n        direction TB\n        CHAT[\"Streamlit<br/>Chat UI\"]\n        EVAL_UI[\"Streamlit<br/>Eval App\"]\n    end\n\n    %% ── API + Safety ─────────────────────────────────────────────────────────\n    subgraph SAFETY [\"🛡️  API + Safety\"]\n        direction TB\n        API[\"⚡ FastAPI<br/>/query\"]\n        GR{\"NeMo<br/>Guardrails\"}\n    end\n\n    %% ── LangGraph Agent ──────────────────────────────────────────────────────\n    subgraph AGENT [\"🧠  LangGraph Agentic Core\"]\n        direction TB\n        PL[\"🗺️ Planner<br/>Intent Classification\"]\n        RT[\"🔍 Retriever<br/>Vector Search\"]\n        RS[\"💬 Responder<br/>Answer Generation\"]\n        MEM[(\"💾 MemorySaver<br/>Conversation History\")]\n    end\n\n    %% ── Retrieval ────────────────────────────────────────────────────────────\n    subgraph RETRIEVAL [\"🔎  Retrieval Layer\"]\n        direction TB\n        QD[(\"🗄️ Qdrant Cloud<br/>Vector DB\")]\n        FR[\"⚡ FlashRank<br/>Local Reranker\"]\n    end\n\n    %% ── LLM Gateway ──────────────────────────────────────────────────────────\n    subgraph GATEWAY [\"🌐  LLM Gateway\"]\n        direction TB\n        PK[\"🔀 Portkey<br/>Unified Gateway\"]\n        G1[\"🦙 Groq Primary<br/>Llama 3.3 · 70B\"]\n        G2[\"🦙 Groq Fallback<br/>Llama 3.1 · 8B\"]\n    end\n\n    %% ── Ingestion ────────────────────────────────────────────────────────────\n    subgraph INGEST [\"📥  Ingestion Pipeline\"]\n        direction TB\n        LOADER[\"Document Loaders<br/>PDF · HTML · DOCX · PPTX · TXT\"]\n        PARSED[(\"📁 processed_data/<br/>Local JSON Chunks\")]\n        EMB[\"🔢 Gemini Embeddings<br/>gemini-embedding-2-preview · 3072-dim\"]\n    end\n\n    %% ── Observability ────────────────────────────────────────────────────────\n    subgraph OBS [\"📡  Observability\"]\n        direction LR\n        LF[\"🔥 Pydantic<br/>Logfire\"]\n        LS[\"🦜 LangSmith<br/>Tracing\"]\n    end\n\n    %% ── Evals ────────────────────────────────────────────────────────────────\n    subgraph EVALS [\"🧪  RAGAS Evaluation Suite\"]\n        direction LR\n        GD[(\"📋 Golden Dataset<br/>15 Samples · 6 Guardrail Tests\")]\n        RAGAS[\"RAGAS Metrics<br/>Faithfulness · Relevancy<br/>Precision · Recall · Correctness\"]\n        TC[\"Tool Correctness<br/>Jaccard · Zero LLM\"]\n        JUDGE[\"⚖️ Judge LLM<br/>Groq · JUDGE_GROQ Key\"]\n    end\n\n    %% ── Main Query Flow ──────────────────────────────────────────────────────\n    CHAT -->|query| API\n    API --> GR\n    GR -->|\"❌ blocked\"| CHAT\n    GR -->|\"✅ pass\"| PL\n    PL -->|conversational| RS\n    PL -->|technical| RT\n    RT --> QD\n    QD --> FR\n    FR --> RS\n    RS --> PK\n    PL --> PK\n    PK --> G1\n    PK -.->|fallback| G2\n    RS -.-> MEM\n    MEM -.-> PL\n\n    %% ── Ingestion Flow ───────────────────────────────────────────────────────\n    LOADER --> PARSED\n    PARSED --> EMB\n    EMB --> QD\n\n    %% ── Eval Flow ────────────────────────────────────────────────────────────\n    EVAL_UI -->|phase 1| API\n    GD --> RAGAS\n    GD --> TC\n    RAGAS --> JUDGE\n\n    %% ── Observability Traces ─────────────────────────────────────────────────\n    API -.->|spans| LF\n    AGENT -.->|traces| LS\n\n    %% ── Colors ───────────────────────────────────────────────────────────────\n    classDef ui        fill:#3B82F6,stroke:#1D4ED8,color:#fff,rx:8\n    classDef safety    fill:#EF4444,stroke:#B91C1C,color:#fff,rx:8\n    classDef agent     fill:#8B5CF6,stroke:#6D28D9,color:#fff,rx:8\n    classDef retrieval fill:#10B981,stroke:#047857,color:#fff,rx:8\n    classDef gateway   fill:#F59E0B,stroke:#B45309,color:#fff,rx:8\n    classDef ingest    fill:#6366F1,stroke:#4338CA,color:#fff,rx:8\n    classDef obs       fill:#14B8A6,stroke:#0F766E,color:#fff,rx:8\n    classDef evals     fill:#EC4899,stroke:#BE185D,color:#fff,rx:8\n    classDef memory    fill:#7C3AED,stroke:#5B21B6,color:#fff,rx:8\n\n    class CHAT,EVAL_UI ui\n    class API,GR safety\n    class PL,RT,RS agent\n    class QD,FR retrieval\n    class PK,G1,G2 gateway\n    class LOADER,PARSED,EMB ingest\n    class LF,LS obs\n    class GD,RAGAS,TC,JUDGE evals\n    class MEM memory"
+  },
+  "pipeline": [
+    {
+      "title": "Multi-Format Document Ingestion",
+      "description": "Built local document loaders to process PDFs using `pypdf` with a `pdfplumber` fallback, HTML using BeautifulSoup, and DOCX, PPTX, and TXT files using format-specific parsers. HTML processing removes scripts and styles to retain meaningful content.\n\nTo test retrieval quality under realistic conditions, I deliberately populated the knowledge base with **6 trusted Kubernetes and infrastructure documents alongside 58 unrelated files**. This created a noisy retrieval environment where the system needed to distinguish relevant technical information from unrelated content."
+    },
+    {
+      "title": "Chunking, Embedding & Indexing",
+      "description": "Implemented paragraph-aware text chunking with a maximum size of 1,500 characters, preserving document structure where possible. Generated embeddings using Google's `gemini-embedding-2-preview` model with 3,072 dimensions, processing documents in batches of 50.\n\nAdded exponential-backoff retries to handle API rate limits and a local Sentence Transformers fallback for embedding resilience. Indexed the resulting vectors in Qdrant Cloud using cosine similarity for semantic retrieval."
+    },
+    {
+      "title": "Guardrails Gate",
+      "description": "Implemented an input validation layer using NVIDIA NeMo Guardrails and Colang to inspect every incoming message before it enters the main workflow.\n\nThree guardrail categories handle:\n- **Off-topic requests:** Reject questions outside the assistant's technical knowledge domain.\n- **Jailbreak & prompt injection:** Identify attempts to override system instructions or manipulate the assistant.\n- **Conversational input:** Handle greetings and standard dialogue without unnecessarily triggering document retrieval.\n\nUsed Llama 3.1 8B for lightweight input classification, allowing rejected requests to be filtered before entering the more expensive retrieval and generation pipeline."
+    },
+    {
+      "title": "History-Aware Planner",
+      "description": "Designed the first LangGraph node as an intelligent query planner that evaluates the conversation history and determines whether document retrieval is necessary.\n\nGreetings and questions answerable from conversation context are classified as `CONVERSATIONAL` and bypass retrieval. Technical questions are rewritten into focused search queries to improve retrieval relevance.\n\nIntegrated LangGraph's `MemorySaver` to preserve conversation state across interactions, enabling history-aware responses and follow-up questions."
+    },
+    {
+      "title": "Two-Stage Retrieval",
+      "description": "Implemented a two-stage retrieval pipeline to improve the relevance of retrieved documentation.\n\n1. **Candidate Retrieval:** Qdrant performs semantic vector search and returns the top 15 candidate chunks.\n2. **Cross-Encoder Reranking:** FlashRank, using `ms-marco-MiniLM-L-6-v2`, independently scores each query-document pair. The reranker runs locally on CPU through ONNX and selects the top 5 most relevant chunks.\n\nAdded a fallback mechanism that retains the original Qdrant ranking if reranking fails, allowing the workflow to continue rather than interrupting the response."
+    },
+    {
+      "title": "Grounded Response Through an LLM Gateway",
+      "description": "Developed the response-generation node to combine the optimized retrieval context with conversation history and generate answers grounded in the available documentation. Responses also include relevant source references.\n\nIntegrated Portkey as the LLM gateway to centralize provider communication and improve reliability. Configured retries for HTTP 429 and 503 errors, response caching for repeated requests, and provider fallback from Llama 3.3 70B to Llama 3.1 8B when the primary model becomes unavailable."
+    },
+    {
+      "title": "Observability, Evaluation & Deployment",
+      "description": "Instrumented LangGraph workflow nodes with Pydantic Logfire spans and LangSmith traces to monitor execution, inspect intermediate outputs, and troubleshoot failures across the pipeline.\n\nBuilt a RAGAS evaluation pipeline and Streamlit dashboard containing:\n- **15 golden Q&A pairs** derived from the source documentation.\n- **6 guardrail test cases** covering unsafe and off-topic inputs.\n- **Five RAGAS evaluation metrics** for assessing retrieval and answer quality.\n- **Custom Tool Correctness metric** using Jaccard similarity to compare expected and actual tool usage.\n\nContainerized the API using Docker and prepared the application for cloud deployment."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. An Agent That Decides When to Search",
+      "paragraphs": [
+        "A planner node classifies each message before anything else happens. Greetings and follow-ups that can be answered from memory skip retrieval; technical questions are rewritten into a focused search query."
+      ],
+      "why": "Searching for 'hi' wastes time and money and can drag irrelevant documents into the answer. Rewriting technical questions improves what the vector search finds."
+    },
+    {
+      "title": "2. Two-Stage Retrieval: Fast Search, Then Precise Reranking",
+      "paragraphs": [
+        "Qdrant's vector search compares pre-computed embeddings and is very fast, but it can miss nuance such as negation. A cross-encoder reads the question and each chunk together and scores relevance far more accurately, but it is too slow to run on the whole collection. Using it only on the top 15 candidates gets the benefit of both."
+      ],
+      "why": "The LLM receives five highly relevant chunks instead of fifteen loosely related ones, which reduces hallucination and token usage."
+    },
+    {
+      "title": "3. Guardrails Before the Pipeline, Not After",
+      "paragraphs": [
+        "The NeMo Guardrails check runs at the API entry point, before LangGraph starts. It uses a small 8B model, keeping the 70B model for actual answers."
+      ],
+      "why": "Unsafe or off-topic requests are rejected cheaply and consistently, and they never reach retrieval or the main model."
+    },
+    {
+      "title": "4. An LLM Gateway for Resilience",
+      "paragraphs": [
+        "All model calls go through Portkey instead of calling Groq directly. The gateway provides retries, a fallback model, caching and per-feature request metadata, without changing the LangChain code in the nodes."
+      ],
+      "why": "A rate limit or provider outage becomes a slower answer instead of a crash."
+    },
+    {
+      "title": "5. Custom Reranking Instead of the LangChain Wrapper",
+      "paragraphs": [
+        "LangChain offers a ready-made FlashRank compressor, but I wrote a small custom service instead. It loads the model lazily, wraps the call in its own trace span, and falls back to the vector-search ranking if anything goes wrong."
+      ],
+      "why": "Faster server start-up, precise latency tracing, and no single point of failure in the retrieval step."
+    },
+    {
+      "title": "6. Measure It, Don't Eyeball It",
+      "paragraphs": [
+        "I built an evaluation pipeline rather than judging answers by hand. RAGAS scores faithfulness, relevancy, context precision, context recall and correctness with an LLM judge; the guardrails are tested separately with labelled attack and legitimate prompts."
+      ],
+      "why": "Scores make it possible to compare changes objectively and catch regressions. The judge uses a separate API key so evaluations never exhaust the production quota."
+    }
+  ],
+  "results": {
+    "title": "RAGAS evaluation",
+    "intro": "Scores from the RAGAS evaluation dashboard (0 to 1, higher is better). A score of 0.75 or above was set as the 'good' threshold.",
+    "headers": [
+      "Metric",
+      "What it checks",
+      "Score"
+    ],
+    "rows": [
+      [
+        "Faithfulness",
+        "Does the answer stick to the retrieved context, without invented facts?",
+        "0.85"
+      ],
+      [
+        "Answer relevancy",
+        "Does the answer actually address the question?",
+        "0.86"
+      ],
+      [
+        "Context recall",
+        "Did retrieval fetch everything the reference answer needs?",
+        "0.77"
+      ],
+      [
+        "Answer correctness",
+        "Does the answer match the ground-truth reference?",
+        "0.78"
+      ]
+    ],
+    "notes": [
+      "Guardrails were tested with 6 labelled prompts (jailbreak, harmful request, off-topic, and legitimate Kubernetes questions), scored as true/false positives and negatives.",
+      "Tool Correctness is measured with Jaccard similarity, with no LLM calls and no cost."
+    ]
+  },
+  "gallery": [
+    {
+      "src": "/static/projects/agentic-rag-assistant/chat-answer.webp",
+      "title": "Answering a technical question",
+      "caption": "The user asks how to autoscale pods on a Kubernetes cluster. The assistant answers from the indexed documentation, explaining Horizontal and Vertical Pod Autoscaling."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/reasoning-steps.webp",
+      "title": "The agent's reasoning, shown to the user",
+      "caption": "The expandable panel shows what the agent did: the Planner classified the intent as Technical, rewrote the question into a search term, and retrieved context. This makes the answer easy to verify."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/retrieved-sources.webp",
+      "title": "The sources behind the answer",
+      "caption": "The reranked chunks that were sent to the LLM, all about pod autoscaling and Kubernetes Jobs, taken from the trusted documents rather than the noisy ones."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/guardrail-offtopic.webp",
+      "title": "Guardrails blocking an off-topic request",
+      "caption": "Asked to recommend coffee, the assistant politely refuses and redirects to its domain. The NeMo off-topic rail fired before any retrieval or 70B model call."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/guardrail-conversation.webp",
+      "title": "Dialog rails in a conversation",
+      "caption": "A greeting is handled by the dialog rail with a consistent introduction, and an off-topic follow-up ('how to make a coffee') is refused with the same message every time."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/logfire-agent-trace.webp",
+      "title": "Tracing every agent step in Logfire",
+      "caption": "Pydantic Logfire shows each request as nested spans: Planner Decision (about 180–290 ms), the detected intent (CONVERSATIONAL), and LLM Synthesis (about 380–630 ms). This makes latency and routing easy to inspect."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/logfire-ingestion-retry.webp",
+      "title": "Ingestion trace with automatic retries",
+      "caption": "The ingestion pipeline traced file by file. When Gemini's embedding API hit its rate limit, the batch retried with exponential backoff (1 s, 2 s, 4 s). The failure was logged clearly, and processing moved on to the next file instead of stopping."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/eval-rag-responses.webp",
+      "title": "Evaluation dashboard: responses vs references",
+      "caption": "For each golden question, the dashboard shows the retrieved chunks, the system's answer and the reference answer side by side. This run used a sample product-catalogue dataset (TechNest)."
+    },
+    {
+      "src": "/static/projects/agentic-rag-assistant/eval-results.webp",
+      "title": "Evaluation dashboard: RAGAS scores",
+      "caption": "Overall averages: faithfulness 0.85, answer relevancy 0.86, context precision 1.00, context recall 0.77 and answer correctness 0.78, with a per-question breakdown. Rate-limit waits during scoring are reported in the dashboard."
+    }
+  ],
+  "training_config": [
+    [
+      "Agent framework",
+      "LangGraph state graph with MemorySaver"
+    ],
+    [
+      "Primary LLM",
+      "Groq Llama 3.3 70B (temperature 0)"
+    ],
+    [
+      "Fallback / guard / judge LLM",
+      "Groq Llama 3.1 8B"
+    ],
+    [
+      "Embeddings",
+      "gemini-embedding-2-preview, 3,072-dim (fallback: all-mpnet-base-v2, 768-dim)"
+    ],
+    [
+      "Vector database",
+      "Qdrant Cloud, cosine similarity"
+    ],
+    [
+      "Chunking",
+      "Paragraph-based, ≤ 1,500 characters"
+    ],
+    [
+      "Retrieval",
+      "Top-15 vector search → FlashRank top-5"
+    ],
+    [
+      "Reranker",
+      "ms-marco-MiniLM-L-6-v2 (ONNX, CPU)"
+    ],
+    [
+      "Gateway",
+      "Portkey: fallback, 2 retries on 429/503, simple cache"
+    ],
+    [
+      "Guardrails",
+      "NeMo Guardrails (Colang): off-topic, jailbreak, dialog"
+    ],
+    [
+      "Observability",
+      "Pydantic Logfire + LangSmith"
+    ],
+    [
+      "Evaluation",
+      "RAGAS (5 metrics) + Jaccard Tool Correctness"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "Logfire traces silently disappeared. If any module logged before Logfire was configured, the library switched to a no-op mode and dropped every later trace.",
+      "solution": "Configured Logfire at the very top of the FastAPI entry point, reading the token directly from the environment before importing any application module, so tracing is active before anything else loads."
+    },
+    {
+      "challenge": "Loading the reranker model and embedding client at import time slowed server start-up and could trigger the same tracing problem.",
+      "solution": "Used lazy loading: the FlashRank model and Gemini client are created on first use. The API now starts in milliseconds."
+    },
+    {
+      "challenge": "Gemini's embedding API returned rate-limit errors during bulk ingestion of 60+ documents.",
+      "solution": "Embedded in batches of 50 with exponential backoff (1 s → 2 s → 4 s → 8 s), logged each retry, and added a local sentence-transformers fallback model."
+    },
+    {
+      "challenge": "NeMo Guardrails returns a plain text reply with no flag saying whether a rail fired, so the API couldn't tell a block from a normal answer.",
+      "solution": "Gave each rail a unique, fixed response phrase and checked replies against that list. When a phrase matches, the API returns the rail's response immediately and skips the LangGraph pipeline."
+    },
+    {
+      "challenge": "A full RAGAS run makes many LLM-judge calls and quickly exceeded the free-tier token-per-minute limit.",
+      "solution": "Scored one sample at a time with timed asynchronous cooldowns, so token usage stays under the limit, and gave the judge its own API key so evaluation never affects the live app."
+    }
+  ],
+  "learnings": [
+    "**Retrieval Quality Matters More Than the LLM:** A capable language model cannot compensate for irrelevant or incomplete context. I found that improving retrieval and reranking often had a greater impact on answer quality than repeatedly adjusting the generation prompt. The quality of the evidence supplied to the model is fundamental to grounded responses.",
+    "**Not Every Message Needs RAG:** Retrieval should be an intentional decision, not an automatic step for every user message. Separating conversational interactions from knowledge-seeking queries made the system more efficient, avoided unnecessary vector searches, and prevented irrelevant documents from entering simple conversations.",
+    "**Retrieval and Generation Are Separate Optimization Problems:** Improving the search results and improving the final answer require different strategies. Vector search, cross-encoder reranking, context selection, and response prompting each solve a different part of the problem. Treating them as independent stages makes the system easier to evaluate and improve.",
+    "**More Retrieved Context Does Not Always Mean Better Answers:** Increasing the number of retrieved chunks can introduce noise, consume additional tokens, and distract the model from relevant evidence. Selecting five highly relevant chunks from fifteen candidates provided a more controlled context for generation.",
+    "**Conversation History Needs Active Management:** Passing the entire conversation to every stage is not always necessary. Query rewriting and history-aware planning help resolve follow-up questions while keeping retrieval focused on the user's actual intent.",
+    "**Production AI Needs Explicit Failure Paths:** External APIs, embedding providers, rerankers, and LLMs can all fail independently. Retries, provider fallback, caching, and graceful reranking fallback make individual component failures less likely to interrupt the entire workflow.",
+    "**Guardrails Must Be Part of the Architecture:** Prompt-injection protection and off-topic filtering are more effective when integrated before retrieval and generation rather than treated as an afterthought. Separating input validation from the main agent workflow also makes security behavior easier to test.",
+    "**Observability Shortens Debugging:** End-to-end tracing with Logfire and LangSmith made it easier to identify where time was spent, inspect intermediate outputs, follow routing decisions, and isolate failures across individual LangGraph nodes.",
+    "**Evaluation Needs Its Own Engineering:** RAGAS evaluation is more than running a few questions through a model. Building a representative golden dataset, selecting appropriate metrics, managing LLM-judge rate limits, and isolating evaluation credentials were all necessary to make results repeatable and useful.",
+    "**Metrics Need to Be Interpreted Together:** Faithfulness, answer relevancy, context precision, context recall, and answer correctness measure different aspects of a RAG system. A high score in one dimension does not guarantee overall quality, so evaluation needs to consider retrieval and generation together.",
+    "**Engineering Trade-offs Matter More Than Adding More Components:** A production-style AI system is not simply a collection of frameworks. Each additional component introduces latency, complexity, and another possible failure point. The goal is to introduce complexity only when it solves a measurable problem."
+  ],
+  "stack": [
+    {
+      "group": "Agent & API",
+      "items": [
+        "LangGraph",
+        "LangChain",
+        "FastAPI",
+        "Pydantic",
+        "Streamlit"
+      ]
+    },
+    {
+      "group": "Retrieval",
+      "items": [
+        "Qdrant Cloud",
+        "Gemini Embeddings",
+        "FlashRank",
+        "sentence-transformers"
+      ]
+    },
+    {
+      "group": "LLMs & Safety",
+      "items": [
+        "Groq Llama 3.3 70B",
+        "Llama 3.1 8B",
+        "Portkey",
+        "NeMo Guardrails"
+      ]
+    },
+    {
+      "group": "Quality & Ops",
+      "items": [
+        "RAGAS",
+        "Pydantic Logfire",
+        "LangSmith",
+        "Docker"
+      ]
+    },
+    {
+      "group": "Document Parsing",
+      "items": [
+        "pypdf",
+        "pdfplumber",
+        "BeautifulSoup",
+        "python-docx",
+        "python-pptx"
+      ]
+    }
+  ]
+}

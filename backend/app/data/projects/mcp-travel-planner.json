@@ -1,0 +1,322 @@
+{
+  "slug": "mcp-travel-planner",
+  "order": 3,
+  "title": "Multi-Agent MCP-Based Travel Planning Assistant",
+  "subtitle": "Five specialist LangGraph agents that use MCP tools to turn one natural-language trip request into a complete, weather-aware travel plan",
+  "category": "Multi-Agent Systems · Model Context Protocol",
+  "date": "Aug 2026",
+  "cover": "/static/projects/mcp-travel-planner/cover.webp",
+  "summary": "A LangGraph multi-agent system where flight, hotel, weather, itinerary and response agents work through remote, local and custom MCP servers (AviationStack, Tavily, OpenWeather), with FastAPI services and PostgreSQL-backed conversation persistence.",
+  "tags": [
+    "LangGraph",
+    "MCP",
+    "LangChain",
+    "FastAPI",
+    "PostgreSQL",
+    "Groq",
+    "Tavily",
+    "AviationStack",
+    "OpenWeather",
+    "FastMCP"
+  ],
+  "metrics": [
+    {
+      "value": "5",
+      "label": "Specialist LangGraph agents"
+    },
+    {
+      "value": "3",
+      "label": "MCP servers: remote, local & custom"
+    },
+    {
+      "value": "3",
+      "label": "Live data sources: flights, hotels, weather"
+    },
+    {
+      "value": "7",
+      "label": "Sections in every generated travel plan"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/ZilanAlvi/Multi-Agent-MCP-Based-Travel-Planning-Assistant",
+      "type": "github"
+    }
+  ],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "How I Built It",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "learnings": "What I Learned",
+    "facts": "Project Facts",
+    "config": "System configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Independent AI Engineering Project"
+    },
+    {
+      "label": "Role",
+      "value": "End-to-end development: agent workflow, MCP integration, custom MCP server, backend API and web interface"
+    },
+    {
+      "label": "Timeline",
+      "value": "August 2026"
+    },
+    {
+      "label": "Agent Framework",
+      "value": "LangGraph (5 agents, shared state)"
+    },
+    {
+      "label": "LLM",
+      "value": "Groq Llama 3.3 70B"
+    },
+    {
+      "label": "Stack",
+      "value": "FastAPI · PostgreSQL · MCP · Docker"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** Planning a trip means switching between flight sites, hotel searches, weather forecasts and notes, then stitching everything into a plan by hand.",
+    "**The Approach:** Built a LangGraph workflow of five specialist agents (flights, hotels, weather, itinerary and final response) that share one state. The agents get live data through the Model Context Protocol (MCP): a remote Tavily server, a local AviationStack server, and a custom weather server I wrote with FastMCP.",
+    "**The Results:** A single request such as 'Plan a 7-day Thailand trip from Bangladesh with budget hotels' returns a complete plan with flight options, hotel suggestions, weather, a day-by-day itinerary, a budget estimate and recommendations, downloadable as a PDF. Conversations are saved in PostgreSQL by thread ID."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "A useful travel plan combines information from very different sources: which airlines fly a route, where to stay, what the weather will be like, and how to fit sightseeing into the available days and budget. Each comes from a different website or API.",
+      "A single LLM prompt cannot produce this reliably. It has no live data, it may invent flights or hotels, and one long prompt that does everything is hard to control. Connecting an agent to several external APIs is also messy: every API has its own client code, authentication and response format."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Build a multi-agent assistant that splits trip planning into specialist tasks, connects to live data through a standard tool protocol (MCP), and turns a single natural-language request into a structured, practical travel plan."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "How a trip request flows through the agents, and how each agent reaches its data through MCP.",
+    "mermaid": "graph TB\n\n    subgraph UI [\"🖥️  Interface\"]\n        direction LR\n        WEB[\"Web UI<br/>HTML · CSS · JS\"]\n        PDF[\"Copy / Download PDF\"]\n    end\n\n    FAST[\"⚡ FastAPI<br/>POST /api/travel\"]\n\n    subgraph AGENTS [\"🧠  LangGraph Multi-Agent Workflow  (shared TravelState)\"]\n        direction LR\n        FA[\"✈️ Flight Agent\"] --> HA[\"🏨 Hotel Agent\"] --> WA[\"🌤️ Weather Agent\"] --> IA[\"🗺️ Itinerary Agent\"] --> RA[\"📝 Final Response Agent\"]\n    end\n\n    subgraph MCP [\"🔌  MCP Servers\"]\n        direction LR\n        AV[\"AviationStack MCP<br/>local · stdio · uvx\"]\n        TV[\"Tavily MCP<br/>remote · streamable HTTP\"]\n        WX[\"Custom Weather MCP<br/>FastMCP · stdio\"]\n    end\n\n    subgraph DATA [\"🌐  External APIs\"]\n        direction LR\n        AVA[(\"AviationStack<br/>airports · airlines\")]\n        TVA[(\"Tavily<br/>hotel web search\")]\n        OW[(\"OpenWeather<br/>current · forecast\")]\n    end\n\n    GROQ[\"🦙 Groq · Llama 3.3 70B\"]\n    PG[(\"🐘 PostgreSQL<br/>conversation state\")]\n\n    WEB -->|trip request| FAST\n    FAST -->|thread_id| AGENTS\n    RA -.->|travel plan| WEB\n    WEB --- PDF\n\n    FA --> AV --> AVA\n    HA --> TV --> TVA\n    WA --> WX --> OW\n\n    AGENTS -.->|LLM calls| GROQ\n    AGENTS -.->|checkpoints| PG\n\n    classDef ui fill:#2563EB,stroke:#1E40AF,color:#fff\n    classDef api fill:#DC2626,stroke:#991B1B,color:#fff\n    classDef agent fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef mcp fill:#059669,stroke:#065F46,color:#fff\n    classDef data fill:#4F46E5,stroke:#3730A3,color:#fff\n    classDef llm fill:#D97706,stroke:#92400E,color:#fff\n    classDef db fill:#0D9488,stroke:#0F766E,color:#fff\n\n    class WEB,PDF ui\n    class FAST api\n    class FA,HA,WA,IA,RA agent\n    class AV,TV,WX mcp\n    class AVA,TVA,OW data\n    class GROQ llm\n    class PG db"
+  },
+  "pipeline": [
+    {
+      "title": "Shared State & Agent Graph",
+      "description": "Defined a typed `TravelState` that every agent reads from and writes to: the user's request, flight results, hotel results, weather results, the itinerary, the message history and an LLM-call counter.\n\nConnected five specialist agents in a LangGraph `StateGraph`, so each agent builds on the work of the previous one: **Flight → Hotel → Weather → Itinerary → Final Response**."
+    },
+    {
+      "title": "MCP Client for Three Kinds of Servers",
+      "description": "Used `langchain-mcp-adapters` with a `MultiServerMCPClient` to connect three MCP servers, each over a different transport:\n- **Tavily:** a remote MCP server over streamable HTTP.\n- **AviationStack:** a local MCP server started as a subprocess with `uvx aviationstack-mcp` over stdio.\n- **Weather:** my own custom MCP server, also over stdio.\n\nEach server loads independently, so one failing server does not stop the others from working."
+    },
+    {
+      "title": "Custom Weather MCP Server",
+      "description": "Wrote a weather MCP server with FastMCP that exposes two tools, `get_current_weather` and `get_forecast`. They call the OpenWeather API and return clean, structured data (temperature, feels-like, humidity, conditions, wind, and the next forecast periods) instead of the raw API response."
+    },
+    {
+      "title": "Specialist Research Agents",
+      "description": "- **Flight Agent:** fetches airport and airline data through the AviationStack MCP tools, then asks the LLM for the likely route, airlines, flight duration, a fare range and booking advice.\n- **Hotel Agent:** runs a Tavily web search through MCP for hotels that match the request.\n- **Weather Agent:** extracts the destination city with a short LLM call, then gets the current weather and forecast from the custom MCP server."
+    },
+    {
+      "title": "Itinerary & Final Response Agents",
+      "description": "The Itinerary Agent combines the flight, hotel and weather results into a practical, budget-aware day-by-day plan.\n\nThe Final Response Agent then formats everything into fixed sections: Trip Summary, Flight Information, Hotel Suggestions, Weather Information, Day-by-Day Itinerary, Estimated Budget and Final Recommendations. It is also instructed to be clear when live ticket prices are not available."
+    },
+    {
+      "title": "Conversation Persistence with PostgreSQL",
+      "description": "Compiled the graph with LangGraph's `PostgresSaver` checkpointer, so the state of every conversation is stored in PostgreSQL under a `thread_id`. The connection enforces `sslmode=require` for hosted databases."
+    },
+    {
+      "title": "FastAPI Backend, Web Interface & Docker",
+      "description": "Exposed the workflow through a FastAPI `POST /api/travel` endpoint with input validation and error handling, plus a `/health` check.\n\nBuilt a web interface with HTML, CSS and JavaScript, with quick-start trip examples, a status indicator, and buttons to copy the plan or download it as a PDF. Packaged the application with Docker."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Specialist Agents Instead of One Big Prompt",
+      "paragraphs": [
+        "Each agent has one job (flights, hotels, weather, itinerary, or final formatting) and its own focused prompt. They pass results to each other through a shared LangGraph state."
+      ],
+      "why": "Smaller, focused tasks are easier for the model to do well, easier to debug, and easier to improve one at a time."
+    },
+    {
+      "title": "2. MCP Instead of Hand-Written API Wrappers",
+      "paragraphs": [
+        "The project started with direct API code for flights and search. I replaced it with MCP servers, so every data source is discovered and called the same way, as a standard tool."
+      ],
+      "why": "MCP gives every external service one consistent interface. Adding or swapping a data source means adding a server, not rewriting the agent code."
+    },
+    {
+      "title": "3. Using All Three Ways of Running an MCP Server",
+      "paragraphs": [
+        "Tavily runs as a remote server over HTTP, AviationStack as an installed package over stdio, and weather as a server I wrote myself."
+      ],
+      "why": "It shows how MCP fits real projects: using hosted services, reusing community servers, and building custom tools where nothing suitable exists."
+    },
+    {
+      "title": "4. Each MCP Server Loads Separately",
+      "paragraphs": [
+        "Originally all servers were initialised together, so a problem with one (for example AviationStack) also broke the hotel search. Each tool group is now loaded lazily and independently."
+      ],
+      "why": "One unavailable service no longer takes down the whole workflow. The other agents still return their results."
+    },
+    {
+      "title": "5. PostgreSQL for Conversation State",
+      "paragraphs": [
+        "LangGraph's in-memory checkpointer loses everything on restart. I used the PostgreSQL checkpointer instead, keyed by thread ID."
+      ],
+      "why": "Conversations survive server restarts and redeployments, which a hosted application needs."
+    },
+    {
+      "title": "6. A Fixed Output Structure",
+      "paragraphs": [
+        "The final agent always produces the same seven sections, and it is told to say so when live ticket prices are not available rather than inventing them."
+      ],
+      "why": "Users get a consistent, easy-to-scan plan, and the assistant is honest about what the live data can and cannot provide."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/static/projects/mcp-travel-planner/trip-request.webp",
+      "title": "Entering a trip request",
+      "caption": "The web interface. The user types one sentence ('Plan a 7 days Thailand trip from Bangladesh with budget hotels and sightseeing') or picks a quick example. The status badge shows the backend is online, and each plan is linked to a conversation thread ID."
+    },
+    {
+      "src": "/static/projects/mcp-travel-planner/plan-summary-flights.webp",
+      "title": "Trip summary and flight information",
+      "caption": "The generated plan opens with a trip summary covering Bangkok, Chiang Mai and Phuket, then flight options from Dhaka (DAC) to Bangkok (BKK) built from the AviationStack data. It also states that live ticket prices may not be available."
+    },
+    {
+      "src": "/static/projects/mcp-travel-planner/plan-hotels-itinerary.webp",
+      "title": "Hotel suggestions and the start of the itinerary",
+      "caption": "Budget hotel suggestions for each city with approximate nightly prices, found through the Tavily search agent, followed by the start of the day-by-day itinerary."
+    },
+    {
+      "src": "/static/projects/mcp-travel-planner/plan-day-by-day.webp",
+      "title": "Day-by-day itinerary",
+      "caption": "Each day has concrete activities, travel between cities and approximate costs, for example the Chiang Mai to Phuket flight, a Phi Phi Islands day trip and the departure day."
+    },
+    {
+      "src": "/static/projects/mcp-travel-planner/plan-budget-recommendations.webp",
+      "title": "Estimated budget and final recommendations",
+      "caption": "A cost breakdown for flights, accommodation, transport, food and activities (about $1,250–2,000 per person in total), followed by practical tips on booking, peak season, getting around and local customs."
+    }
+  ],
+  "training_config": [
+    [
+      "Agent framework",
+      "LangGraph StateGraph, 5 nodes in sequence"
+    ],
+    [
+      "LLM",
+      "Groq Llama 3.3 70B (versatile)"
+    ],
+    [
+      "MCP client",
+      "langchain-mcp-adapters · MultiServerMCPClient"
+    ],
+    [
+      "Flight data",
+      "AviationStack MCP (local, stdio via uvx)"
+    ],
+    [
+      "Hotel data",
+      "Tavily MCP (remote, streamable HTTP)"
+    ],
+    [
+      "Weather data",
+      "Custom FastMCP server → OpenWeather"
+    ],
+    [
+      "Weather tools",
+      "get_current_weather · get_forecast"
+    ],
+    [
+      "Persistence",
+      "LangGraph PostgresSaver (thread_id)"
+    ],
+    [
+      "API",
+      "FastAPI: POST /api/travel · GET /health"
+    ],
+    [
+      "Frontend",
+      "Jinja2 + HTML, CSS, JavaScript (copy & PDF export)"
+    ],
+    [
+      "Deployment",
+      "Docker (Python 3.11-slim)"
+    ]
+  ],
+  "challenges": [
+    {
+      "challenge": "When all MCP servers were initialised together, a failure in one server (for example AviationStack) also broke the hotel and weather tools.",
+      "solution": "Loaded each MCP server separately and lazily, the first time its agent needs it, with clear error messages listing the tools that are available."
+    },
+    {
+      "challenge": "The local MCP servers were started with hard-coded Windows paths, which broke on other machines and in Docker.",
+      "solution": "Located the custom server relative to the project folder and started it with the same Python interpreter that runs the app, so it works anywhere without configuration."
+    },
+    {
+      "challenge": "MCP tool calls are asynchronous, but the LangGraph nodes run synchronously inside FastAPI's event loop, which caused event-loop errors.",
+      "solution": "Applied nested event-loop support at application start-up, so the async MCP calls can run from inside the synchronous agent nodes."
+    },
+    {
+      "challenge": "AviationStack returns large lists of airports and airlines, far more than fits comfortably in a prompt.",
+      "solution": "Trimmed the tool output before passing it to the LLM and asked for focused guidance (route, airlines, duration, fare range and booking advice) instead of raw data."
+    },
+    {
+      "challenge": "The flight API does not always include ticket prices, so the model could be tempted to make them up.",
+      "solution": "Instructed the final agent to state clearly when live prices are unavailable and to present cost figures as estimates."
+    }
+  ],
+  "learnings": [
+    "**MCP makes tools reusable:** Once a data source is an MCP server, any agent can use it the same way, and new sources can be added without changing the agent code.",
+    "**Specialised agents are easier to control:** Splitting the work into focused agents produced more reliable output than one large prompt, and made problems easy to trace to a single step.",
+    "**Isolate external dependencies:** External services fail independently, so each one should be loaded and handled on its own.",
+    "**Persistence matters for real applications:** A database-backed checkpointer is what lets a conversational agent survive restarts and deployments.",
+    "**Be honest about data gaps:** When an API cannot provide something, such as live prices, the assistant should say so rather than guess."
+  ],
+  "stack": [
+    {
+      "group": "Agents & LLM",
+      "items": [
+        "LangGraph",
+        "LangChain",
+        "Groq Llama 3.3 70B"
+      ]
+    },
+    {
+      "group": "MCP",
+      "items": [
+        "Model Context Protocol",
+        "langchain-mcp-adapters",
+        "FastMCP",
+        "uvx"
+      ]
+    },
+    {
+      "group": "Data Sources",
+      "items": [
+        "AviationStack",
+        "Tavily",
+        "OpenWeather"
+      ]
+    },
+    {
+      "group": "Backend & Storage",
+      "items": [
+        "FastAPI",
+        "PostgreSQL",
+        "psycopg",
+        "Docker"
+      ]
+    },
+    {
+      "group": "Frontend",
+      "items": [
+        "Jinja2",
+        "HTML",
+        "CSS",
+        "JavaScript"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+{
+  "name": "Md. Shahanur Zilane",
+  "short_name": "Shahanur Zilane",
+  "initials": "SZ",
+  "title": "Machine Learning & AI Engineer",
+  "headline": "AI & Machine Learning Engineer | LLM Engineering & Generative AI | Agentic RAG & Multi-Agent Systems | Backend Development | Digital Marketing Strategist",
+  "intro": [
+    "I’m Md. Shahanur Zilane, an AI Engineer and Computer Science graduate from BRAC University. I specialize in building intelligent systems, from fine-tuning and optimizing language and vision-language models to developing production-ready RAG pipelines and agentic AI applications.",
+    "My work sits at the intersection of machine learning, LLM engineering, and software development, with a focus on turning complex AI capabilities into practical, scalable solutions."
+  ],
+  "location": "Savar, Dhaka, Bangladesh",
+  "email": "shahanurzilane3@gmail.com",
+  "phone": "+8801627244704",
+  "open_to_work": true,
+  "cv_url": "/static/cv/Md_Shahanur_Zilane_CV.pdf",
+  "socials": {
+    "github": "https://github.com/ZilanAlvi",
+    "linkedin": "https://www.linkedin.com/in/zilane"
+  },
+  "stats": [
+    {
+      "value": "1+",
+      "label": "Year of industry experience"
+    },
+    {
+      "value": "3+",
+      "label": "Machine learning projects built"
+    },
+    {
+      "value": "2+",
+      "label": "AI engineering domains"
+    },
+    {
+      "value": "1+",
+      "label": "Year of backend development (Spring Boot & FastAPI)"
+    },
+    {
+      "value": "3.82",
+      "label": "CGPA, CSE @ BRAC University"
+    }
+  ],
+  "about": [
+    "I'm Md. Shahanur Zilane, a Computer Science and Engineering graduate from BRAC University with a strong focus on Artificial Intelligence and Machine Learning.",
+    "My engineering experience includes working on production-oriented AI systems, particularly multilingual document intelligence and OCR. At Apurba Technologies, I contributed to ApurbaOCR, a vision-language-based document processing system designed to understand and extract structured information from Bengali, English, and Hindi documents. My work involved model fine-tuning, inference optimization, benchmarking, and improving the reliability of the processing pipeline.",
+    "Beyond traditional machine learning, I've been exploring the broader LLM ecosystem, including Retrieval-Augmented Generation (RAG), agentic workflows, model serving, and AI-driven automation. I've worked with technologies such as Transformers, LoRA, QLoRA, vLLM, LangChain, LangGraph, FastAPI, and vector databases.",
+    "I enjoy understanding how things work beneath the abstraction layer, whether that's optimizing model inference, designing an intelligent retrieval pipeline, or connecting multiple AI capabilities into a functional system."
+  ],
+  "focus_areas": [
+    {
+      "title": "Machine Learning & Model Engineering",
+      "description": "Building and adapting AI models through fine-tuning, parameter-efficient training, synthetic data generation, and model evaluation. Focused on improving accuracy, efficiency, and real-world performance.",
+      "technologies": [
+        "LoRA",
+        "QLoRA",
+        "PEFT",
+        "Transformers",
+        "Unsloth"
+      ]
+    },
+    {
+      "title": "Generative AI & Agentic Systems",
+      "description": "Developing intelligent applications that retrieve knowledge, use external tools, reason through tasks, and coordinate multi-step workflows.",
+      "technologies": [
+        "LLMs",
+        "RAG",
+        "LangGraph",
+        "MCP",
+        "Vector Search"
+      ]
+    },
+    {
+      "title": "Document Intelligence & Computer Vision",
+      "description": "Building systems that understand visual documents, recognize text, extract structured information, and process multilingual content using vision-language models.",
+      "technologies": [
+        "VLMs",
+        "OCR",
+        "Qwen",
+        "Image Processing",
+        "Layout Understanding"
+      ]
+    },
+    {
+      "title": "AI Deployment & Performance Engineering",
+      "description": "Turning trained models into reliable, scalable services through optimized inference, quantization, GPU deployment, concurrency testing, and performance monitoring.",
+      "technologies": [
+        "vLLM",
+        "FP8",
+        "Docker",
+        "GPU Inference",
+        "Benchmarking"
+      ]
+    },
+    {
+      "title": "Backend & AI Systems Development",
+      "description": "Engineering the infrastructure behind AI applications, including APIs, data pipelines, database integration, service orchestration, and production-ready application architectures.",
+      "technologies": [
+        "Python",
+        "FastAPI",
+        "PostgreSQL",
+        "Docker",
+        "Observability"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "company": "Apurba Technologies Limited",
+      "role": "Software Engineer, Machine Learning and AI",
+      "location": "Mohakhali DOHS, Dhaka, Bangladesh",
+      "start": "Oct 2025",
+      "end": "Nov 2026",
+      "projects": [
+        {
+          "name": "ApurbaOCR",
+          "tagline": "Multilingual Document Intelligence, OCR & Handwriting Recognition",
+          "points": [
+            "Contributed to the development and enhancement of a multilingual document intelligence system under the EBLICT initiative of the Bangladesh Computer Council (BCC), with its technology integrated into Kagoj.ai.",
+            "Worked on the document-processing pipeline, where uploaded documents are analyzed for visual elements and layout structure before the VLM extracts text, handwriting, tables, and positional information. The extracted content is processed into structured outputs including JSON, Markdown, HTML, and DOCX.",
+            "Fine-tuned a custom 2.7B-parameter vision-language model combining Qwen2.5-1.5B with a 1.2B-parameter vision encoder using LoRA, and deployed inference with vLLM and FP8 quantization.",
+            "Optimized task-specific prompt templates for document elements, layout detection, bounding boxes, and text alignment. Reduced unnecessary input-token consumption while maintaining extraction quality and improving processing efficiency.",
+            "Worked on the table-layout processing backend to identify row and column structures, cell boundaries, and proportional dimensions, achieving 87% accuracy on complex, large-format tables.",
+            "Reduced average end-to-end processing time from 39.22s to 26.28s per page (33% reduction), while maintaining coordinate scaling, language filtering, exponential-backoff retries, and zipped output generation.",
+            "Benchmarked inference scalability across 1–64 concurrent requests, achieving 127/127 successful requests, 21.45× higher throughput, and peak throughput of 0.677 requests per second."
+          ],
+          "tech": [
+            "Python",
+            "Vision-Language Models",
+            "OCR",
+            "Huggingface",
+            "Model training",
+            "FastAPI",
+            "Qwen2.5",
+            "LamaFactory",
+            "LoRA",
+            "Prompt Engineering",
+            "OCR",
+            "vLLM",
+            "FP8 Quantization",
+            "Document Layout Analysis"
+          ]
+        },
+        {
+          "name": "AscendAI HRM Suite",
+          "tagline": "AI-Powered Human Resource Management & Employee Performance Analytics",
+          "points": [
+            "Designed and implemented backend services and core platform workflows using FastAPI and PostgreSQL, establishing an API-driven architecture for employee management and performance analytics.",
+            "Developed a GitHub-integrated employee performance analytics engine in Python, collecting and analyzing development activities including commits, pull requests, code reviews, and task deadlines.",
+            "Implemented scenario-aware performance evaluation logic to assess employee contributions against development activities and delivery expectations rather than relying solely on activity counts.",
+            "Built automated performance scoring and report generation workflows to provide structured insights into individual contributions, development progress, and delivery performance.",
+            "Integrated GitHub activity analysis with the HRM backend to connect engineering workflows with employee performance evaluation and organizational reporting."
+          ],
+          "tech": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL",
+            "Jobs",
+            "GitHub API",
+            "LLMs",
+            "Performance Evaluation",
+            "Rule-Based LLM",
+            "Performance Analytics"
+          ]
+        }
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "BRAC University",
+      "degree": "B.Sc. in Computer Science and Engineering",
+      "start": "Nov 2020",
+      "end": "Feb 2025",
+      "grade": "CGPA 3.82 / 4.00",
+      "thesis": {
+        "title": "A Query-Based Threat Identification and Response System Integrating NLP Techniques",
+        "points": [
+          "Built article classification and top-article retrieval with Word2Vec, TF-IDF and BM25 over a corpus of 12,218+ documents: over 70% classification accuracy and 5–15s retrieval times.",
+          "Built summarization and response generation tools with Distil-BART, T5 and GPT-Neo 1.3B, returning results in 30–40 seconds.",
+          "Kept the dataset updated in real time with Selenium, and clustered and categorized risks with K-Means at over 68% accuracy."
+        ]
+      }
+    },
+    {
+      "institution": "BEPZA Public School and College",
+      "degree": "Higher Secondary Certificate (Science)",
+      "start": "",
+      "end": "2019",
+      "grade": "GPA 4.25 / 5.00"
+    },
+    {
+      "institution": "BEPZA Public School and College",
+      "degree": "Secondary School Certificate (Science)",
+      "start": "",
+      "end": "2017",
+      "grade": "GPA 5.00 / 5.00"
+    }
+  ],
+  "skills": [
+    {
+      "group": "Programming Languages",
+      "items": [
+        "Python",
+        "Java",
+        "Rust",
+        "JavaScript",
+        "SQL"
+      ]
+    },
+    {
+      "group": "ML & Deep Learning",
+      "items": [
+        "PyTorch",
+        "TensorFlow",
+        "Keras",
+        "Scikit-learn",
+        "Transformers",
+        "NLP",
+        "Computer Vision",
+        "OCR",
+        "VLMs"
+      ]
+    },
+    {
+      "group": "LLM Engineering",
+      "items": [
+        "Fine-Tuning",
+        "LoRA",
+        "QLoRA",
+        "Unsloth",
+        "Model Distillation",
+        "LlamaFactory",
+        "Model Training & Evaluation"
+      ]
+    },
+    {
+      "group": "Generative AI & RAG",
+      "items": [
+        "LangChain",
+        "LangGraph",
+        "MCP",
+        "Agentic AI",
+        "Embeddings",
+        "Reranking",
+        "LLM Gateways",
+        "RAG Evaluation"
+      ]
+    },
+    {
+      "group": "LLM Infrastructure",
+      "items": [
+        "vLLM",
+        "Ollama",
+        "llama.cpp",
+        "LiteLLM",
+        "Portkey",
+        "Guardrails",
+        "W&B",
+        "LangSmith",
+        "LiveKit",
+        "TTS",
+        "STT"
+      ]
+    },
+    {
+      "group": "Backend & Databases",
+      "items": [
+        "FastAPI",
+        "Spring Boot",
+        "PostgreSQL",
+        "MySQL",
+        "Redis",
+        "Qdrant",
+        "REST APIs"
+      ]
+    },
+    {
+      "group": "Cloud & DevOps",
+      "items": [
+        "AWS EC2",
+        "Docker",
+        "Linux",
+        "Git",
+        "GitHub",
+        "Postman"
+      ]
+    }
+  ],
+  "about_focus": "Building practical, reliable, and scalable AI systems that solve real-world problems."
+}

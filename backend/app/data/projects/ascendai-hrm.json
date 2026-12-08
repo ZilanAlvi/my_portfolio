@@ -1,0 +1,265 @@
+{
+  "slug": "ascendai-hrm",
+  "order": 0.5,
+  "title": "AscendAI HRM Suite: HR Platform & Performance Analytics",
+  "subtitle": "Backend modules for a production HR platform (attendance, leave, approvals, role-based access, biometric devices and calendar integration) plus a GitHub-driven employee performance evaluation engine",
+  "category": "Industry Project · Backend Engineering",
+  "date": "2026",
+  "cover": "/static/projects/ascendai-hrm/cover.webp",
+  "summary": "At Apurba Technologies I built backend modules for the HRM v2 platform with FastAPI and PostgreSQL, from attendance and multi-level leave approval to role-based access control, biometric device integration and Google Calendar, and documented them in 55 technical specs. For the HRM AI analytics service, I designed the rule-based performance evaluation engine and a self-recovering scheduled pipeline with alerting.",
+  "tags": [
+    "FastAPI",
+    "PostgreSQL",
+    "SQLAlchemy",
+    "Redis",
+    "RBAC",
+    "APScheduler",
+    "GitHub API",
+    "Google Calendar API",
+    "OAuth2",
+    "MinIO",
+    "Biometric devices"
+  ],
+  "metrics": [
+    {
+      "value": "25+",
+      "label": "HR platform modules built"
+    },
+    {
+      "value": "55",
+      "label": "Technical specs written (~130K words)"
+    },
+    {
+      "value": "10",
+      "label": "Criteria in the performance evaluation engine"
+    },
+    {
+      "value": "7",
+      "label": "Failure types with targeted email alerts"
+    }
+  ],
+  "links": [],
+  "headings": {
+    "tldr": "In Short",
+    "problem": "The Problem",
+    "pipeline": "What I Built",
+    "decisions": "Key Decisions & Engineering Rationale",
+    "facts": "Project Facts",
+    "config": "System configuration"
+  },
+  "facts": [
+    {
+      "label": "Project Type",
+      "value": "Industry project · Apurba Technologies Limited"
+    },
+    {
+      "label": "Role",
+      "value": "Software Engineer, Machine Learning & AI (backend)"
+    },
+    {
+      "label": "Timeline",
+      "value": "2026"
+    },
+    {
+      "label": "My scope",
+      "value": "HRM v2 backend modules and documentation; evaluation engine and scheduler for the HRM AI service (team project)"
+    },
+    {
+      "label": "Stack",
+      "value": "FastAPI · PostgreSQL · SQLAlchemy · Redis · APScheduler"
+    },
+    {
+      "label": "Integrations",
+      "value": "GitHub REST & GraphQL · Google Calendar/Meet (OAuth2) · ZKTeco biometric devices · MinIO"
+    }
+  ],
+  "tldr": [
+    "**The Problem:** HR teams need one system for attendance, leave, approvals and permissions, and managers want an objective view of how engineers deliver, without manually collecting data from GitHub.",
+    "**My Work:** Built backend modules for the **HRM v2** platform: employee onboarding, attendance (including biometric devices), attendance claims, multi-level leave and extra-work approvals, bulk approval assignment, shift swaps, role-based access control with audit logs, dashboards and Google Calendar meetings. I documented every module in business-logic and API specifications. For the team's **HRM AI** analytics service, I designed the rule-based performance evaluation engine and built the scheduled pipeline's reliability layer.",
+    "**The Results:** **25+ platform modules**, **55 technical documents (~130K words)**, a **10-criterion weighted evaluation engine** with clear performance bands, and a scheduler that **recovers missed runs automatically**, prevents duplicate runs and sends **targeted alerts for 7 failure types**."
+  ],
+  "problem": {
+    "title": "The Problem",
+    "paragraphs": [
+      "Running HR for a growing company involves many connected workflows: employees clock in from the office, from home or on biometric devices; they claim missed attendance, request and cancel leave, and earn compensatory leave for weekend work; and every request goes through approvers. All of this has to be permission-controlled and auditable.",
+      "On the performance side, managers wanted an objective, repeatable view of engineering delivery (completed tasks, deadlines, priorities, reopened work, response times) based on real GitHub project data rather than impressions, refreshed automatically without anyone running scripts by hand."
+    ],
+    "goal_label": "The Goal:",
+    "goal": "Build reliable, well-documented backend services for the HR platform, and an evaluation engine and data pipeline that score engineering performance fairly and keep running without manual intervention."
+  },
+  "architecture": {
+    "title": "System Architecture",
+    "intro": "The HR platform and the performance analytics service, and how they connect to data stores and external systems.",
+    "mermaid": "flowchart LR\n\n    subgraph USERS [\"👥  Users\"]\n        direction TB\n        EMP[\"Employees<br/>self-service portal\"]\n        ADM[\"HR admins &<br/>super admins\"]\n        DEV[\"Biometric devices<br/>ZKTeco ADMS\"]\n    end\n\n    subgraph HRM [\"🏢  HRM v2 Platform · FastAPI\"]\n        direction TB\n        RBAC{\"RBAC<br/>permission checks\"}\n        ATT[\"Attendance &<br/>attendance claims\"]\n        LV[\"Leave, cancellation &<br/>extra-work approvals\"]\n        ORG[\"Employees, shifts,<br/>holidays, utilities\"]\n        MEET[\"Meetings<br/>Google Calendar\"]\n        AUD[\"Audit logs &<br/>dashboards\"]\n    end\n\n    subgraph AI [\"📊  HRM AI · Performance Analytics\"]\n        direction TB\n        SCH[\"Scheduler<br/>daily run + catch-up\"]\n        PIPE[\"GitHub data pipeline<br/>issues · PRs · projects\"]\n        EVAL[\"Evaluation engine<br/>10 weighted criteria\"]\n        ALERT[\"Failure alerts<br/>HTML email\"]\n    end\n\n    PG[(\"PostgreSQL\")]\n    RD[(\"Redis<br/>cache · rate limits\")]\n    GH[\"GitHub<br/>REST + GraphQL\"]\n    GC[\"Google Calendar<br/>OAuth2\"]\n    MN[(\"MinIO<br/>file storage\")]\n\n    EMP --> RBAC\n    ADM --> RBAC\n    DEV -->|attendance punches| ATT\n    RBAC --> ATT & LV & ORG & MEET & AUD\n    ATT & LV & ORG & AUD --> PG\n    ATT & AUD -.-> RD\n    MEET <--> GC\n    ORG -.->|profile photos| MN\n\n    SCH --> PIPE\n    PIPE <--> GH\n    PIPE --> PG\n    PG --> EVAL\n    EVAL --> RD\n    SCH -.->|on failure| ALERT\n\n    classDef user fill:#2563EB,stroke:#1E40AF,color:#fff\n    classDef hrm fill:#7C3AED,stroke:#5B21B6,color:#fff\n    classDef ai fill:#059669,stroke:#065F46,color:#fff\n    classDef store fill:#0D9488,stroke:#0F766E,color:#fff\n    classDef ext fill:#D97706,stroke:#92400E,color:#fff\n    classDef gate fill:#DC2626,stroke:#991B1B,color:#fff\n    class EMP,ADM,DEV user\n    class ATT,LV,ORG,MEET,AUD hrm\n    class RBAC gate\n    class SCH,PIPE,EVAL,ALERT ai\n    class PG,RD,MN store\n    class GH,GC ext"
+  },
+  "pipeline": [
+    {
+      "title": "Employee Lifecycle & Organisation Setup",
+      "description": "- **Create Employee:** onboarding in a **single atomic transaction** that creates the user account, employee profile, role, approver chain and leave balance together, so no partial records are left behind, then emails a one-time link to set a password.\n- **All Employees:** a searchable, filterable directory with inline editing and full audit trails.\n- **Utilities Dashboard:** central configuration for shifts, holiday calendars, departments and access restrictions.\n- **Swap Shift:** bulk reassignment of employees between shifts.\n- **Onboarding Question Builder:** HR-managed questionnaires that new employees must pass before reaching their dashboard."
+    },
+    {
+      "title": "Attendance, Including Biometric Devices",
+      "description": "- **Self-service clock-in/out** for office, work-from-home and night-shift employees, with office-network checks for office clock-ins and correct handling of shifts that cross midnight.\n- **Biometric device integration:** implemented the server side of the **ZKTeco ADMS push protocol** (device handshake, attendance upload, command polling) so fingerprint and face devices send punches straight into the HRM.\n- **Attendance Directory:** organisation-wide, paginated view with inline corrections, PDF export and immediate cache invalidation."
+    },
+    {
+      "title": "Multi-Level Approval Workflows",
+      "description": "Designed the request-and-approval flows that every HR process depends on:\n- **Attendance claims** for missed clock-ins,\n- **Leave requests** and **leave cancellations**,\n- **Extra work** on weekends and holidays, which earns compensatory leave (full day or half day).\n\nEach request moves through a **hierarchy of up to 10 approver levels**, with inbox and detail pages, remarks, full history and automatic updates to attendance and leave balances. The **Bulk Approval Assignor** applies an approver chain to up to **1,000 employees at once**, across leave, attendance-claim and extra-work approvals."
+    },
+    {
+      "title": "Role-Based Access Control & Audit Logs",
+      "description": "- **RBAC Management:** super admins define permissions, group them into roles and assign them, and every feature checks a permission code.\n- **RBAC Audit Logs:** a searchable record of who changed which permission and when.\n- **Dashboards:** a super admin dashboard with pending approvals and week-over-week attendance health, plus an employee dashboard, both backed by Redis caching."
+    },
+    {
+      "title": "Integrations & Self-Service",
+      "description": "- **Google Calendar & Meet:** OAuth2 integration so HR users can see their availability and schedule Google Meet meetings without leaving the platform.\n- **Profile photo uploads** through a presigned-URL flow to MinIO object storage, with file type checked from its actual content (5 MB limit).\n- **Employee self-service:** profile, attendance and claim history, leave history and requests, and the yearly holiday calendar."
+    },
+    {
+      "title": "Documentation: 55 Technical Specs",
+      "description": "Wrote **26 business-logic specifications** and **29 API references** (around 130,000 words). Each business-logic spec covers the module's purpose, users, workflows, permissions, data effects and edge cases; each API reference covers endpoints, parameters, responses and errors. They make the platform easier to onboard onto, test and maintain."
+    },
+    {
+      "title": "HRM AI: Performance Evaluation Engine",
+      "description": "For the team's HRM AI analytics service, which syncs GitHub project data into PostgreSQL, I designed the **rule-based evaluation engine** that scores each engineer on **10 criteria**:\n1. task completion,\n2. on-time completion,\n3. verification of completed work,\n4. time efficiency against estimates,\n5. priority precedence (higher-priority work finished first),\n6. documentation,\n7. completion vs reopened tasks,\n8. completion by task size (XS–XL),\n9. completion by priority (P0–P2),\n10. average response time against a 24-hour benchmark.\n\nScores combine into a **configurable weighted final score** with bands (Excellent / Good / Needs Improvement / Critical). I also added the database schema for evaluation history."
+    },
+    {
+      "title": "HRM AI: Self-Recovering Scheduled Pipeline",
+      "description": "Built the scheduling and reliability layer that keeps the analytics up to date without manual work:\n- **APScheduler** runs the GitHub sync and scoring pipeline daily.\n- **Missed-run recovery:** on start-up, the scheduler reads the log file backwards to find the last successful run and catches up if a scheduled run was missed.\n- **Duplicate-run protection** with a non-blocking lock and a single-instance job.\n- **GitHub token validation** before every run, telling invalid, unauthorised, rate-limited and network failures apart.\n- **Targeted HTML alert emails** for 7 failure types, each explaining what happened and what to do, with the last 30 log lines attached.\n- A **separate scheduler log** and a fix for a hot-reload loop in development."
+    }
+  ],
+  "decisions": [
+    {
+      "title": "1. Atomic Onboarding",
+      "paragraphs": [
+        "Creating an employee touches the user account, profile, role, approvers and leave balance. All of them are written in one database transaction."
+      ],
+      "why": "Either the employee is fully set up or nothing is saved, so there are no half-created employees that break attendance or approvals later."
+    },
+    {
+      "title": "2. Permission Codes on Every Feature",
+      "paragraphs": [
+        "Rather than hard-coding roles, every page and endpoint checks a specific permission (for example `employee.edit`), and roles are simply groups of permissions with every change audited."
+      ],
+      "why": "New roles can be created without code changes, and access can be granted precisely and reviewed later."
+    },
+    {
+      "title": "3. Approval Hierarchies as Data",
+      "paragraphs": [
+        "Approver chains (up to 10 levels) are stored per employee and per workflow, and can be assigned in bulk."
+      ],
+      "why": "Organisations change their reporting structure often; HR can reconfigure approvals for hundreds of employees in one operation instead of editing them one by one."
+    },
+    {
+      "title": "4. Transparent, Rule-Based Scoring",
+      "paragraphs": [
+        "The evaluation engine uses explicit ratios, a weighted average and fixed bands, and returns the breakdown of every criterion alongside the final score."
+      ],
+      "why": "Performance scores affect people, so they must be explainable. Managers can see exactly why someone scored as they did, and weights can be tuned per organisation."
+    },
+    {
+      "title": "5. Never Penalise Missing Data",
+      "paragraphs": [
+        "Criteria with no data (for example, no tasks of a given size) are skipped instead of counted as zero."
+      ],
+      "why": "An engineer shouldn't lose points because a category simply didn't apply to them in that period."
+    },
+    {
+      "title": "6. Pipelines Must Heal Themselves",
+      "paragraphs": [
+        "Scheduled jobs fail for ordinary reasons such as server restarts, expired tokens and rate limits. The scheduler detects missed runs, prevents overlaps and emails a specific, actionable alert."
+      ],
+      "why": "Analytics that silently stop updating are worse than none; self-recovery and clear alerts keep the data trustworthy."
+    }
+  ],
+  "gallery": [
+    {
+      "src": "/static/projects/ascendai-hrm/scheduler-pipeline-diagram.webp",
+      "title": "HRM AI scheduled pipeline (my design diagram)",
+      "caption": "The flow I documented for the scheduled pipeline: the scheduler triggers the job service, which validates the GitHub token (or logs and aborts), opens a database session and loops over each repository. The processing service fetches issues and PRs through GitHub's REST and GraphQL APIs, logs responses, pre-processes the data and upserts it into the project, ticket and evaluation tables. Every step is logged."
+    }
+  ],
+  "training_config": [
+    [
+      "Framework",
+      "FastAPI + SQLAlchemy"
+    ],
+    [
+      "Database",
+      "PostgreSQL (UUID keys, Alembic migrations)"
+    ],
+    [
+      "Caching & rate limits",
+      "Redis"
+    ],
+    [
+      "Access control",
+      "Permission-based RBAC with audit logging"
+    ],
+    [
+      "Approval hierarchies",
+      "Up to 10 levels · bulk assignment up to 1,000 employees"
+    ],
+    [
+      "Biometric devices",
+      "ZKTeco ADMS push protocol (SenseFace)"
+    ],
+    [
+      "Calendar",
+      "Google Calendar & Meet via OAuth2"
+    ],
+    [
+      "File storage",
+      "MinIO via presigned URLs (5 MB, content-type checked)"
+    ],
+    [
+      "Scheduler",
+      "APScheduler · daily run · single instance · catch-up on start"
+    ],
+    [
+      "Evaluation",
+      "10 weighted criteria · 4 performance bands"
+    ],
+    [
+      "Alerting",
+      "SMTP HTML alerts for 7 failure types + recent logs"
+    ]
+  ],
+  "stack": [
+    {
+      "group": "Backend",
+      "items": [
+        "Python",
+        "FastAPI",
+        "SQLAlchemy",
+        "Alembic",
+        "Pydantic"
+      ]
+    },
+    {
+      "group": "Data",
+      "items": [
+        "PostgreSQL",
+        "Redis",
+        "MinIO"
+      ]
+    },
+    {
+      "group": "Integrations",
+      "items": [
+        "GitHub REST & GraphQL",
+        "Google Calendar & Meet (OAuth2)",
+        "ZKTeco ADMS",
+        "SMTP"
+      ]
+    },
+    {
+      "group": "Operations",
+      "items": [
+        "APScheduler",
+        "Structured logging",
+        "Rate limiting",
+        "Audit logging"
+      ]
+    }
+  ],
+  "note": "Built as part of my work at Apurba Technologies. The source code is proprietary and is not shown. The HRM AI analytics service was a team project; this page describes my contributions to it."
+}
