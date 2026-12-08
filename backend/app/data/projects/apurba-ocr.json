@@ -4,7 +4,7 @@
   "title": "Multilingual Document Intelligence OCR",
   "subtitle": "Fine-tuning, optimising and serving a 2.7B vision-language model that reads Bengali, English and Hindi documents and returns structured, editable output, built at Apurba Technologies for a national initiative",
   "category": "Industry Project · Vision-Language Models",
-  "date": "Oct 2025 – Nov 2026",
+  "date": "Oct 2025 – Sep 2026",
   "cover": "/static/projects/apurba-ocr/cover.webp",
   "summary": "At Apurba Technologies I worked on ApurbaOCR, a multilingual document-intelligence engine built under the Bangladesh Computer Council's EBLICT initiative and integrated into Kagoj.ai. I fine-tuned its 2.7B VLM with LoRA, served it with vLLM and FP8, cut processing time per page by 33%, and benchmarked it to 21.45× higher throughput with zero failed requests.",
   "tags": [
@@ -63,7 +63,7 @@
     },
     {
       "label": "Timeline",
-      "value": "October 2025 – November 2026"
+      "value": "October 2025 – September 2026"
     },
     {
       "label": "Context",
